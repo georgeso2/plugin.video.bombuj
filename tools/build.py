@@ -1,7 +1,6 @@
 """Build the installable add-on and its small ResolveURL dependency repository."""
 from pathlib import Path
 import ast
-import hashlib
 import struct
 import xml.etree.ElementTree as ET
 import zipfile
@@ -73,16 +72,10 @@ def build():
     with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(paths):
             archive.write(path, addon_id + '/' + path.relative_to(ROOT).as_posix())
-    # Kodi 21 can reuse a cached ZIP by filename when installing without a
-    # repository hash. Tie the filename to its bytes even if version is fixed.
-    digest = hashlib.sha256(temporary.read_bytes()).hexdigest()[:12]
-    package = dist / '{}-{}-{}.zip'.format(addon_id, version, digest)
+    package = dist / '{}-{}.zip'.format(addon_id, version)
     with zipfile.ZipFile(temporary) as archive:
         assert archive.testzip() is None
     temporary.replace(package)
-    legacy = dist / '{}-{}.zip'.format(addon_id, version)
-    if legacy.exists():
-        legacy.unlink()
     for previous in dist.glob('{}-{}-*.zip'.format(addon_id, version)):
         suffix = previous.stem[len('{}-{}-'.format(addon_id, version)):]
         if previous != package and len(suffix) == 12 and all(char in '0123456789abcdef' for char in suffix):

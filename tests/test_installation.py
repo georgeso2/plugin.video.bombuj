@@ -32,11 +32,10 @@ class InstallationTests(unittest.TestCase):
     def test_documented_zip_order_satisfies_all_required_dependencies(self):
         installed = {'xbmc.python', 'script.module.six', 'script.module.pyqrcode'}
         version = ET.parse(ROOT / 'addon.xml').getroot().get('version')
-        packages = list((ROOT / 'dist').glob('plugin.video.bombuj-' + version + '-*.zip'))
-        if not packages:
+        package = ROOT / 'dist' / ('plugin.video.bombuj-' + version + '.zip')
+        if not package.exists():
             self.skipTest('No plugin ZIP present; source-only checkout does not require a build')
-        self.assertEqual(len(packages), 1, 'Build one current plugin ZIP first')
-        filenames = ['script.module.kodi-six-0.1.3.1.zip', 'script.module.resolveurl-5.1.213.zip', packages[0].name]
+        filenames = ['script.module.kodi-six-0.1.3.1.zip', 'script.module.resolveurl-5.1.213.zip', package.name]
         for filename in filenames:
             path = ROOT / 'dist' / filename
             if not path.exists():
@@ -47,18 +46,15 @@ class InstallationTests(unittest.TestCase):
             installed.add(addon.get('id'))
         self.assertIn('plugin.video.bombuj', installed)
 
-    def test_plugin_zip_filename_identifies_its_content_without_changing_addon_version(self):
+    def test_plugin_zip_uses_version_only_and_matches_addon_manifest(self):
         addon = ET.parse(ROOT / 'addon.xml').getroot()
         prefix = addon.get('id') + '-' + addon.get('version')
-        packages = list((ROOT / 'dist').glob(prefix + '-*.zip'))
-        if not packages:
+        package = ROOT / 'dist' / (prefix + '.zip')
+        if not package.exists():
             self.skipTest('No plugin ZIP present; source-only checkout does not require a build')
-        self.assertEqual(len(packages), 1)
-        package = packages[0]
-        fingerprint = hashlib.sha256(package.read_bytes()).hexdigest()[:12]
-        self.assertEqual(package.name, prefix + '-' + fingerprint + '.zip')
+        self.assertEqual(package.name, prefix + '.zip')
         self.assertEqual(manifest(package).get('version'), addon.get('version'))
-        self.assertFalse((ROOT / 'dist' / (prefix + '.zip')).exists())
+        self.assertEqual(list((ROOT / 'dist').glob(prefix + '-*.zip')), [])
 
     def test_downloaded_archives_match_recorded_sources_and_hashes(self):
         record_path = ROOT / 'dist/DEPENDENCIES.json'

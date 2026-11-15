@@ -10,7 +10,7 @@ Nabízí filmy, seriály, filmové žánry, hledání, sezóny, epizody, výběr
 2. Pomocí **Doplňky → Instalovat ze souboru ZIP** nainstalujte `dist/repository.bombuj.dependencies-1.0.0.zip`. Tento malý repozitář odkazuje na oficiální distribuční server ResolveURL; neobsahuje video obsah.
 3. Ze souboru ZIP nainstalujte `dist/script.module.kodi-six-0.1.3.1.zip` (Kodi Six).
 4. Ze souboru ZIP nainstalujte `dist/script.module.resolveurl-5.1.213.zip` (ResolveURL). Další potřebné moduly `script.module.six` a `script.module.pyqrcode` jsou v oficiálním repozitáři Kodi; ve zkoumaném logu již byly nainstalované.
-5. Nakonec ze ZIPu nainstalujte aktuální soubor `dist/plugin.video.bombuj-1.1.0-<otisk>.zip`. Otisk je dvanáct znaků kontrolního součtu obsahu archivu; verze uvnitř zůstává **1.1.0**. Obsahuje všechny úpravy z 15.11.2026. Při aktualizaci stačí tento ZIP, pokud jsou již nainstalované závislosti.
+5. Nakonec ze ZIPu nainstalujte `dist/plugin.video.bombuj-1.1.0.zip`. Obsahuje všechny úpravy z 15.11.2026. Při aktualizaci stačí tento ZIP, pokud jsou již nainstalované závislosti.
 6. Spusťte **Doplňky → Video doplňky → Bombuj**.
 
 U Kodi 21 při instalaci ze samostatného ZIPu nelze spoléhat na automatické nalezení závislosti v jiném soukromém repozitáři. Samotné nainstalování repozitáře tedy nestačí. Nejprve nainstalujte samotný ResolveURL podle kroků výše; až potom Bombuj. Již nainstalovaný repozitář lze ponechat pro aktualizace ResolveURL.
@@ -21,7 +21,9 @@ Požadovaná verze ResolveURL je nejméně **5.1.213**. Ověřený upstream a po
 
 Pro vývoj lze složku `plugin.video.bombuj` zkopírovat přímo do adresáře `addons` v profilu Kodi; ResolveURL musí být nainstalovaný i v tomto případě. Celý projekt včetně testů je ve zdrojové složce, instalační ZIP obsahuje pouze běhové soubory.
 
-Kodi 21 může při instalaci samostatného ZIPu opakovaně použít stejně pojmenovaný soubor z mezipaměti `addons/packages`. Nové balíčky proto mají v názvu otisk svého obsahu. Při reinstalaci vyberte aktuální ZIP s otiskem; nepoužívejte dřívější soubor bez otisku. Tento postup obchází starší kopii v mezipaměti, ale neřeší chybějící závislosti ani jiné instalační chyby. Pokud instalace selže, je potřeba aktuální Kodi log se záznamem daného pokusu. Viz [instalátor Kodi 21](https://github.com/xbmc/xbmc/blob/Omega/xbmc/addons/AddonInstaller.cpp).
+Instalační soubory jsou ke stažení v [GitHub releasu 1.1.0](https://github.com/georgeso2/plugin.video.bombuj/releases/tag/v1.1.0). Balíček Bombuj i původní ZIPy závislostí jsou přiložené samostatně. Vnořené ZIPy v balíčku doplňku Kodi automaticky neinstaluje. Instalaci včetně závislostí v jednom kroku lze zajistit instalací z Kodi repozitáře, který obsahuje doplněk i potřebné moduly; samotný GitHub release není Kodi repozitář.
+
+Název balíčku obsahuje pouze verzi. Při opakované instalaci stejné verze může Kodi 21 použít dřívější stejnojmennou kopii z mezipaměti `addons/packages`. Pokud se nenačte aktuální obsah, odstraňte pouze odpovídající starý ZIP z této mezipaměti nebo pro instalační pokus přejmenujte stažený soubor. Pokud instalace selže, je potřeba aktuální Kodi log se záznamem daného pokusu. Viz [instalátor Kodi 21](https://github.com/xbmc/xbmc/blob/Omega/xbmc/addons/AddonInstaller.cpp).
 
 ## Použití
 

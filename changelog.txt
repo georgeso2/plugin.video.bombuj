@@ -1,5 +1,5 @@
 v1.1.0 (15.11.2026)
-- instalační ZIP má otisk obsahu v názvu, aby při opakované instalaci obcházel starší kopii v mezipaměti Kodi
+- instalační ZIP plugin.video.bombuj-1.1.0.zip bez otisku v názvu; samostatné balíčky závislostí v GitHub releasu
 - nastavení účtu Bombuj: e-mail, heslo, ověření přihlášení a odhlášení
 - uložení cookies a obnova vypršelé relace samostatně pro filmy a seriály
 - sekce Filmy: webové oblíbené a zhlédnout později
