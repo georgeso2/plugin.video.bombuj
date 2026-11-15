@@ -1,0 +1,59 @@
+"""Download unchanged upstream dependency ZIPs for explicit Kodi installation."""
+import hashlib
+import io
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+from urllib.request import Request, urlopen
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEPENDENCIES = (
+    ('script.module.kodi-six', '0.1.3.1',
+     'https://mirrors.kodi.tv/addons/omega/script.module.kodi-six/script.module.kodi-six-0.1.3.1.zip', None),
+    ('script.module.resolveurl', '5.1.213',
+     'https://raw.githubusercontent.com/Gujal00/smrzips/master/zips/script.module.resolveurl/script.module.resolveurl-5.1.213.zip',
+     '5243fce30a4e1ea49dcc74c83aef2f0ce9810e45'),
+)
+
+
+def validate_package(data, addon_id, version, git_sha=None):
+    if git_sha:
+        digest = hashlib.sha1(b'blob ' + str(len(data)).encode('ascii') + b'\0' + data).hexdigest()
+        if digest != git_sha:
+            raise ValueError('Upstream package differs from the verified GitHub blob: ' + addon_id)
+    with zipfile.ZipFile(io.BytesIO(data)) as package:
+        if package.testzip() is not None:
+            raise ValueError('Corrupted dependency ZIP: ' + addon_id)
+        for name in package.namelist():
+            if not name.startswith(addon_id + '/') or '..' in name.split('/') or '\\' in name:
+                raise ValueError('Unexpected path in dependency ZIP: ' + name)
+        manifest = ET.fromstring(package.read(addon_id + '/addon.xml'))
+        if manifest.get('id') != addon_id or manifest.get('version') != version:
+            raise ValueError('Wrong dependency identity or version')
+    return manifest
+
+
+def fetch():
+    dist = ROOT / 'dist'
+    dist.mkdir(exist_ok=True)
+    records = []
+    for addon_id, version, url, git_sha in DEPENDENCIES:
+        request = Request(url, headers={'User-Agent': 'Bombuj-add-on-packaging/1.0.1'})
+        with urlopen(request, timeout=45) as response:
+            data = response.read(10 * 1024 * 1024 + 1)
+        if len(data) > 10 * 1024 * 1024:
+            raise ValueError('Dependency archive exceeds expected size')
+        manifest = validate_package(data, addon_id, version, git_sha)
+        filename = addon_id + '-' + version + '.zip'
+        (dist / filename).write_bytes(data)
+        requires = [item.get('addon') for item in manifest.findall('./requires/import') if item.get('optional') != 'true']
+        records.append({'id': addon_id, 'version': version, 'file': filename, 'url': url,
+                        'sha256': hashlib.sha256(data).hexdigest(), 'requires': requires})
+        print(filename, len(data), 'bytes; verified manifest and ZIP integrity')
+    (dist / 'DEPENDENCIES.json').write_text(json.dumps(records, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    fetch()

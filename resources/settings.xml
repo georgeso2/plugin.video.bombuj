@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings>
+  <category label="Účet Bombuj">
+    <setting id="account_enabled" type="bool" label="Používat účet Bombuj" default="false"/>
+    <setting id="username" type="text" label="Přihlašovací jméno (e-mail)" enable="eq(-1,true)" default=""/>
+    <setting id="password" type="text" label="Heslo" option="hidden" enable="eq(-2,true)" default=""/>
+    <setting type="action" label="Přihlásit se / ověřit přihlášení" action="RunPlugin(plugin://plugin.video.bombuj/?action=login)" option="close"/>
+    <setting type="action" label="Odhlásit se" action="RunPlugin(plugin://plugin.video.bombuj/?action=logout)" option="close"/>
+  </category>
+  <category label="Zobrazení">
+    <setting id="show_language" type="bool" label="Zobrazovat jazyk u položek" default="true"/>
+    <setting id="language_filter" type="select" label="Filtr filmů a nových epizod" values="Vše|Dabing|Titulky" default="Vše"/>
+    <setting id="hide_vip" type="bool" label="Skrýt zdroje označené vip" default="false"/>
+  </category>
+  <category label="Přehrávání">
+    <setting id="use_isa" type="bool" label="Použít InputStream Adaptive pro hls" default="false"/>
+  </category>
+</settings>

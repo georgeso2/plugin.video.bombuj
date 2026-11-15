@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+dist/
+bombuj-prihlaseny.html
+bombuj-prihlaseny_files/
+bombuj-akce.html

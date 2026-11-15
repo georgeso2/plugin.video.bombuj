@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="plugin.video.bombuj" name="Bombuj" version="1.1.0" provider-name="jiri.jachim">
+  <requires>
+    <import addon="xbmc.python" version="3.0.0"/>
+    <import addon="script.module.resolveurl" version="5.1.213"/>
+    <import addon="inputstream.adaptive" version="19.0.0" optional="true"/>
+  </requires>
+  <extension point="xbmc.python.pluginsource" library="main.py">
+    <provides>video</provides>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="cs_CZ">Filmy a seriály z Bombuj</summary>
+    <summary lang="en_GB">Movies and TV series from Bombuj</summary>
+    <description lang="cs_CZ">Katalog filmů a seriálů, hledání, žánry, série, epizody a místní oblíbené položky. Po přihlášení k Bombuj také webové oblíbené, zhlédnout později a zhlédnuté epizody. Osobní seznamy jsou v sekcích filmy a seriály. Externí přehrávače využívají modul ResolveURL.</description>
+    <description lang="en_GB">Movies, series, search, genres, seasons, episodes and local favourites. Sign in to Bombuj to access web favourites, watch later and watched episodes inside the movie and series sections. External players use ResolveURL.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <news>v1.1.0 (15.11.2026) – přihlášení, osobní seznamy v sekcích filmy a seriály, prázdné seznamy bez ukázek z pozadí, stručné kontextové nabídky, místní oblíbené pouze bez zapnutého účtu a české popisky</news>
+    <assets><icon>icon.png</icon></assets>
+  </extension>
+</addon>

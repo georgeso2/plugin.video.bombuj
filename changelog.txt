@@ -1,0 +1,18 @@
+v1.1.0 (15.11.2026)
+- instalační ZIP má otisk obsahu v názvu, aby při opakované instalaci obcházel starší kopii v mezipaměti Kodi
+- nastavení účtu Bombuj: e-mail, heslo, ověření přihlášení a odhlášení
+- uložení cookies a obnova vypršelé relace samostatně pro filmy a seriály
+- sekce Filmy: webové oblíbené a zhlédnout později
+- sekce Seriály: webové oblíbené a zhlédnuté epizody
+- osobní seznamy uvnitř příslušné sekce, ověření účtu až při jejím otevření
+- kontextové přidání filmu do oblíbených nebo ke zhlédnutí později
+- přidání seriálu do oblíbených a ruční označení epizody jako zhlédnuté
+- odebrání pomocí aktuálního odkazu a ID načteného z webového seznamu
+- kontrola členství před změnou a ověření výsledku bez opakování nejasného zápisu
+- prázdné osobní seznamy ignorují ukázkové položky na pozadí webu včetně jejich stránkování
+- místní oblíbené zůstávají oddělené od webového účtu
+- místní oblíbené a jejich kontextové akce jsou dostupné pouze bez zapnutého účtu
+- zkrácené kontextové nabídky; v otevřeném seznamu odebrání nahrazuje odpovídající přidání
+- české popisky žánrů, jazyků a přehrávačů; sjednocené psaní s velkým prvním písmenem
+- zachování podpory dříve uložených hodnot jazykového filtru
+- sloučení všech úprav z 15.11.2026 do tohoto jediného vydání
