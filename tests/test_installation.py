@@ -1,5 +1,6 @@
 """Regression checks for the Kodi 21 ZIP dependency installation failure."""
 import hashlib
+import contextlib
 import importlib.util
 import io
 import json
@@ -8,12 +9,14 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools import build_repository as repository
+from tools import build_offline, fetch_dependencies as fetcher
 
 spec = importlib.util.spec_from_file_location('fetch_dependencies', ROOT / 'tools/fetch_dependencies.py')
 dependencies = importlib.util.module_from_spec(spec)
@@ -97,6 +100,7 @@ class RepositoryTests(unittest.TestCase):
         self.dist.mkdir()
         (self.root / 'repository').mkdir()
         (self.root / 'repository/index.html').write_bytes((ROOT / 'repository/index.html').read_bytes())
+        (self.root / 'repository/README.md').write_bytes((ROOT / 'repository/README.md').read_bytes())
         (self.root / 'icon.png').write_bytes(b'original icon')
         (self.root / 'LICENSE.txt').write_text('Original license', encoding='utf-8')
         (self.dist / 'DEPENDENCIES.json').write_text('[]', encoding='utf-8')
@@ -156,6 +160,10 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(directory.findtext('info'), 'https://example.org/kodi/addons.xml')
         self.assertEqual(directory.findtext('datadir'), 'https://example.org/kodi/zips/')
         self.assertEqual(directory.findtext('hashes'), 'sha256')
+        with zipfile.ZipFile(installer) as archive:
+            instructions = archive.read('repository.bombuj/README.md').decode('utf-8')
+        self.assertIn('https://example.org/kodi/', instructions)
+        self.assertNotIn('@REPOSITORY_URL@', instructions)
         self.assertEqual((site / installer.name).read_bytes(), installer.read_bytes())
         self.assertFalse(any('private-company' in str(path) or 'inputstream' in path.name
                              for path in site.rglob('*')))
@@ -220,6 +228,107 @@ class RepositoryTests(unittest.TestCase):
         (self.dist / 'DEPENDENCIES.json').write_text(json.dumps(records), encoding='utf-8')
         with self.assertRaisesRegex(ValueError, 'SHA-256'):
             repository.load_dependencies(self.dist)
+
+    def test_offline_kit_contains_every_required_package_in_installable_order(self):
+        _, packages = self.build()
+        plugin = self.dist / 'plugin.video.bombuj-1.1.0.zip'
+        folder = build_offline.build_offline_directory(self.dist, plugin, packages)
+        self.assertEqual(folder, (self.dist / 'offline').resolve())
+        # Rebuilding must not leave obsolete packages mixed with the current set.
+        (folder / '01-obsolete.zip').write_bytes(b'obsolete')
+        build_offline.build_offline_directory(self.dist, plugin, packages)
+        records = json.loads((folder / 'INSTALLATION.json').read_text(encoding='utf-8'))
+        installed = {'xbmc.python'}
+        originals = {source.name: source.read_bytes() for source, _ in packages}
+        originals[plugin.name] = plugin.read_bytes()
+        self.assertEqual(len(records), 5)
+        for index, record in enumerate(records, 1):
+            self.assertEqual(record['order'], index)
+            self.assertTrue(record['file'].startswith('{:02d}-'.format(index)))
+            data = (folder / record['file']).read_bytes()
+            self.assertEqual(data, originals[record['original_file']])
+            self.assertEqual(hashlib.sha256(data).hexdigest(), record['sha256'])
+            self.assertFalse(set(record['requires']) - installed)
+            installed.add(record['id'])
+        expected = {record['file'] for record in records} | {
+            '00-INSTALACE.txt', 'INSTALLATION.json', 'DEPENDENCIES.json', 'SHA256SUMS.txt'}
+        self.assertEqual({path.name for path in folder.iterdir()}, expected)
+        self.assertEqual((self.dist / 'INSTALACE.txt').read_bytes(), (folder / '00-INSTALACE.txt').read_bytes())
+        self.assertTrue((self.dist / 'private-company-ca.pem').exists())
+        self.assertFalse((self.dist / 'bombuj-offline-1.1.0.zip').exists())
+        for line in (folder / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+            digest, filename = line.split('  ', 1)
+            self.assertEqual(digest, hashlib.sha256((folder / filename).read_bytes()).hexdigest())
+
+    def test_incomplete_offline_kit_is_rejected(self):
+        plugin, _ = self.package('plugin.video.bombuj', '1.1.0', ('script.module.resolveurl',))
+        with self.assertRaisesRegex(ValueError, 'missing dependencies'):
+            build_offline.build_offline_directory(self.dist, plugin, [])
+        self.assertFalse((self.dist / 'offline').exists())
+
+
+class DependencyCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.dist = Path(self.temporary.name)
+        self.addons = (('script.module.first', '1.0.0', 'https://example.org/first.zip', None),
+                       ('script.module.second', '1.0.0', 'https://example.org/second.zip', None))
+        self.data = {}
+        for addon_id, version, url, _ in self.addons:
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, 'w') as archive:
+                archive.writestr(addon_id + '/addon.xml',
+                                 '<addon id="{}" version="{}"><requires><import addon="xbmc.python" '
+                                 'version="3.0.0"/></requires></addon>'.format(addon_id, version))
+            self.data[url] = stream.getvalue()
+        self.patch_dependencies = patch.object(fetcher, 'DEPENDENCIES', self.addons)
+        self.patch_dependencies.start()
+        self.addCleanup(self.patch_dependencies.stop)
+        self.quiet = contextlib.redirect_stdout(io.StringIO())
+        self.quiet.__enter__()
+        self.addCleanup(self.quiet.__exit__, None, None, None)
+
+    def fetch(self):
+        with patch.object(fetcher, 'urlopen', side_effect=lambda request, **_: io.BytesIO(self.data[request.full_url])) as network:
+            records = fetcher.fetch(self.dist)
+        return records, network
+
+    def test_clean_build_downloads_every_module_then_reuses_verified_cache_without_network(self):
+        records, network = self.fetch()
+        self.assertEqual(network.call_count, 2)
+        self.assertEqual(len(records), 2)
+        with patch.object(fetcher, 'urlopen', side_effect=AssertionError('Unexpected network request')):
+            self.assertEqual(fetcher.fetch(self.dist), records)
+
+    def test_missing_and_corrupted_modules_are_downloaded_without_refetching_valid_modules(self):
+        records, _ = self.fetch()
+        for operation in ('missing', 'corrupted'):
+            with self.subTest(operation=operation):
+                path = self.dist / records[0]['file']
+                if operation == 'missing':
+                    path.unlink()
+                else:
+                    path.write_bytes(b'corrupted ZIP')
+                current, network = self.fetch()
+                network.assert_called_once()
+                self.assertEqual(network.call_args.args[0].full_url, self.addons[0][2])
+                self.assertEqual(current, records)
+                self.assertEqual(path.read_bytes(), self.data[self.addons[0][2]])
+
+    def test_failed_download_does_not_replace_valid_packages_or_record_a_complete_set(self):
+        records, _ = self.fetch()
+        metadata = (self.dist / 'DEPENDENCIES.json').read_bytes()
+        valid = self.dist / records[0]['file']
+        original = valid.read_bytes()
+        missing = self.dist / records[1]['file']
+        missing.unlink()
+        with patch.object(fetcher, 'urlopen', side_effect=OSError('network unavailable')):
+            with self.assertRaises(OSError):
+                fetcher.fetch(self.dist)
+        self.assertEqual(valid.read_bytes(), original)
+        self.assertEqual((self.dist / 'DEPENDENCIES.json').read_bytes(), metadata)
+        self.assertFalse(missing.exists())
 
 
 if __name__ == '__main__':

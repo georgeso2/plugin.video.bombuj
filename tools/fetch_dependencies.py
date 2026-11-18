@@ -1,4 +1,4 @@
-"""Download unchanged upstream dependency ZIPs for explicit Kodi installation."""
+"""Ensure unchanged upstream dependency ZIPs are available for Kodi installation."""
 import hashlib
 import io
 import json
@@ -39,24 +39,58 @@ def validate_package(data, addon_id, version, git_sha=None):
     return manifest
 
 
-def fetch():
-    dist = ROOT / 'dist'
-    dist.mkdir(exist_ok=True)
+def _cached_package(path, record, addon_id, version, url, git_sha):
+    if not isinstance(record, dict) or any(record.get(key) != value for key, value in (
+            ('id', addon_id), ('version', version), ('file', path.name), ('url', url))):
+        return None
+    try:
+        if path.stat().st_size > 10 * 1024 * 1024:
+            return None
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != record.get('sha256'):
+            return None
+        return data, validate_package(data, addon_id, version, git_sha)
+    except (FileNotFoundError, ValueError, zipfile.BadZipFile, ET.ParseError, KeyError):
+        return None
+
+
+def fetch(dist=None):
+    dist = Path(dist) if dist is not None else ROOT / 'dist'
+    dist.mkdir(parents=True, exist_ok=True)
+    record_path = dist / 'DEPENDENCIES.json'
+    try:
+        previous = json.loads(record_path.read_text(encoding='utf-8'))
+    except (FileNotFoundError, ValueError):
+        previous = []
+    cached = {record['id']: record for record in previous
+              if isinstance(record, dict) and 'id' in record} if isinstance(previous, list) else {}
     records = []
     for addon_id, version, url, git_sha in DEPENDENCIES:
-        request = Request(url, headers={'User-Agent': 'Bombuj-add-on-packaging/1.0.1'})
-        with urlopen(request, timeout=45) as response:
-            data = response.read(10 * 1024 * 1024 + 1)
-        if len(data) > 10 * 1024 * 1024:
-            raise ValueError('Dependency archive exceeds expected size')
-        manifest = validate_package(data, addon_id, version, git_sha)
         filename = addon_id + '-' + version + '.zip'
-        (dist / filename).write_bytes(data)
+        path = dist / filename
+        package = _cached_package(path, cached.get(addon_id), addon_id, version, url, git_sha)
+        if package is None:
+            request = Request(url, headers={'User-Agent': 'Bombuj-add-on-packaging/1.0.1'})
+            with urlopen(request, timeout=45) as response:
+                data = response.read(10 * 1024 * 1024 + 1)
+            if len(data) > 10 * 1024 * 1024:
+                raise ValueError('Dependency archive exceeds expected size')
+            manifest = validate_package(data, addon_id, version, git_sha)
+            temporary = path.with_suffix('.zip.tmp')
+            temporary.write_bytes(data)
+            temporary.replace(path)
+            status = 'downloaded'
+        else:
+            data, manifest = package
+            status = 'cached'
         requires = [item.get('addon') for item in manifest.findall('./requires/import') if item.get('optional') != 'true']
         records.append({'id': addon_id, 'version': version, 'file': filename, 'url': url,
                         'sha256': hashlib.sha256(data).hexdigest(), 'requires': requires})
-        print(filename, len(data), 'bytes; verified manifest and ZIP integrity')
-    (dist / 'DEPENDENCIES.json').write_text(json.dumps(records, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        print(filename, len(data), 'bytes;', status + '; verified manifest and ZIP integrity')
+    temporary = record_path.with_suffix('.json.tmp')
+    temporary.write_text(json.dumps(records, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    temporary.replace(record_path)
+    return records
 
 
 if __name__ == '__main__':

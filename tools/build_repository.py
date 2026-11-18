@@ -96,6 +96,9 @@ def build_repository(root, dist, plugin_path, dependencies, base_url=DEFAULT_URL
         package.writestr(REPOSITORY_ID + '/addon.xml', xml_bytes(addon))
         package.write(root / 'icon.png', REPOSITORY_ID + '/icon.png')
         package.write(root / 'LICENSE.txt', REPOSITORY_ID + '/LICENSE.txt')
+        instructions = (root / 'repository/README.md').read_text(encoding='utf-8')
+        package.writestr(REPOSITORY_ID + '/README.md',
+                         instructions.replace('@REPOSITORY_URL@', base_url).encode('utf-8'))
     with zipfile.ZipFile(plugin_path) as package:
         plugin = ET.fromstring(package.read('plugin.video.bombuj/addon.xml'))
     packages = [(plugin_path, plugin), *dependencies, (repository_path, addon)]
