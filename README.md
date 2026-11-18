@@ -59,7 +59,7 @@ Sestavení vytvoří:
 | --- | --- |
 | `dist/offline/` | Kompletní ruční instalace: pět očíslovaných ZIPů, návod a kontrolní součty. |
 | `dist/INSTALACE.txt` | Stručný návod k instalaci bez hostingu. |
-| `dist/plugin.video.bombuj-1.1.0.zip` a ZIPy modulů | Samostatné původní instalační balíčky. |
+| `dist/plugin.video.bombuj-1.2.0.zip` a ZIPy modulů | Samostatné instalační balíčky. |
 | `dist/repository.bombuj-1.0.0.zip` a `dist/repository/` | Instalační ZIP repozitáře a kompletní obsah pro budoucí hosting. |
 
 Příkaz nic nepublikuje. Index repozitáře obsahuje Bombuj, repozitář a všechny čtyři Python moduly. Závislosti zůstávají nezměněnými upstream ZIPy včetně licencí; jejich zdroje a SHA-256 jsou v `DEPENDENCIES.json`. ResolveURL se navíc kontroluje proti ověřené identitě upstream souboru. Každý hostovaný ZIP má soubor `.sha256`, který Kodi při instalaci kontroluje.
@@ -84,7 +84,7 @@ Dokud není hosting dostupný, nainstalujte přes **Doplňky → Instalovat ze s
 2. `script.module.kodi-six-0.1.3.1.zip`
 3. `script.module.pyqrcode-1.2.1+matrix.4.zip`
 4. `script.module.resolveurl-5.1.213.zip`
-5. `plugin.video.bombuj-1.1.0.zip`
+5. `plugin.video.bombuj-1.2.0.zip`
 
 Již nainstalované odpovídající verze modulů můžete přeskočit. Moduly six a Kodi Six jsou různé závislosti a oba jsou potřeba. Samotný ZIP repozitáře pro tento postup není nutný. Při instalaci samostatného ZIPu Bombuj v Kodi 21 musí být ResolveURL již nainstalovaný; vnořené ZIPy Kodi neinstaluje.
 

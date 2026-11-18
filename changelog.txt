@@ -1,3 +1,10 @@
+v1.2.0 (18.11.2026)
+- vyhledávání a ukládání externích titulků s předností češtiny a slovenštiny
+- podpora přehrávačů VidSrc a Vidapi přes InputStream Adaptive
+- filtrování známých nepodporovaných a nedostupných zdrojů
+- úplná sada pro ruční instalaci včetně čtyř závislostí
+- sestavení Kodi repozitáře pro budoucí hosting
+
 v1.1.0 (15.11.2026)
 - instalační ZIP plugin.video.bombuj-1.1.0.zip bez otisku v názvu; samostatné balíčky závislostí v GitHub releasu
 - nastavení účtu Bombuj: e-mail, heslo, ověření přihlášení a odhlášení
