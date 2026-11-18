@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Kodi entry point for the standalone Bombuj video add-on."""
 import os
+import re
 import sys
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -12,6 +13,8 @@ import xbmcvfs
 
 from resources.lib import bombuj
 from resources.lib.playback import Resolver
+from resources.lib.source_support import SourceFilter
+from resources.lib.subtitles import SubtitleCache
 from resources.lib.storage import Favourites
 from resources.lib.auth import COLLECTIONS, COLLECTION_KINDS, LoginError, Session, SessionExpired, collection_site
 
@@ -259,8 +262,16 @@ class App:
     def sources(self, url, label='', image=''):
         sources, detail = self.client.sources(url)
         xbmcplugin.setPluginCategory(self.handle, label or detail['title'])
+        capabilities = SourceFilter(self.client, self._supports_host,
+                                    bool(xbmc.getCondVisibility('System.AddonIsEnabled(inputstream.adaptive)')), url)
+        shown = 0
+        hidden = {'unsupported': 0, 'unavailable': 0, 'inputstream': 0}
         for source in sources:
             if source['vip'] and self.addon.getSetting('hide_vip') == 'true':
+                continue
+            reason = capabilities.reason(source)
+            if reason:
+                hidden[reason] += 1
                 continue
             name = ' | '.join(part for part in (source['language'], source['title']) if part)
             item = xbmcgui.ListItem(label=name)
@@ -271,9 +282,32 @@ class App:
             item.setContentLookup(False)
             xbmcplugin.addDirectoryItem(self.handle, self.url('play', url=source['url'], referer=url,
                                                              label=entry['title'], image=image or detail['image']), item, False)
-        if not sources:
+            shown += 1
+        if hidden['inputstream']:
+            self.notify('Pro další zdroje zapněte nebo nainstalujte InputStream Adaptive')
+        elif sources and not shown:
+            self.notify('Pro toto video nejsou dostupné podporované přehrávače')
+        elif not sources:
             self.notify('Pro toto video nebyl nalezen žádný zdroj')
+        xbmc.log('[plugin.video.bombuj] Sources: shown={}, unsupported={}, unavailable={}, inputstream={}'.format(
+            shown, hidden['unsupported'], hidden['unavailable'], hidden['inputstream']), xbmc.LOGDEBUG)
         self.finish()
+
+    @staticmethod
+    def _supports_host(domain):
+        try:
+            import resolveurl
+        except ImportError:
+            return False
+        try:
+            # Match HostedMediaFile's registrable-domain lookup for subdomains.
+            lookup = '.'.join(domain.split('.')[-2:])
+            classes = resolveurl.relevant_resolvers(lookup, include_universal=False, include_external=True)
+            # A wildcard/generic resolver alone does not prove host support.
+            return any(any(host != '*' and lookup in host.lower() for host in plugin.domains)
+                       for plugin in classes)
+        except Exception:
+            return None
 
     def _hosted_factory(self):
         try:
@@ -285,7 +319,8 @@ class App:
     def play(self, url, referer='', label=TITLE, image=''):
         try:
             resolver = Resolver(self.client, self._hosted_factory(),
-                                choose=lambda labels: xbmcgui.Dialog().select('Vyberte kvalitu', labels))
+                                choose=lambda labels: xbmcgui.Dialog().select('Vyberte kvalitu', labels),
+                                log=self._subtitle_log)
             result = resolver.resolve(url, referer or url)
             if not result:
                 xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem())
@@ -296,25 +331,46 @@ class App:
             if image:
                 item.setArt({'thumb': image})
             item.setContentLookup(False)
-            if result.get('subtitles'):
-                item.setSubtitles(result['subtitles'])
+            try:
+                subtitle_paths = SubtitleCache(self.client, self.profile, self._subtitle_log).prepare(result)
+                if subtitle_paths:
+                    item.setSubtitles(subtitle_paths)
+            except Exception:
+                self._subtitle_log('Subtitle preparation failed; continuing video playback')
             path = urlsplit(result['url'].split('|', 1)[0]).path.lower()
             mime = result.get('mimetype') or ('application/vnd.apple.mpegurl' if path.endswith('.m3u8') else
                                              'application/dash+xml' if path.endswith('.mpd') else
                                              'video/mp4' if path.endswith('.mp4') else '')
             if mime:
                 item.setMimeType(mime)
-            if path.endswith('.mpd') or (path.endswith('.m3u8') and self.addon.getSetting('use_isa') == 'true'):
+            if result.get('inputstream') or path.endswith('.mpd') or (path.endswith('.m3u8') and self.addon.getSetting('use_isa') == 'true'):
                 try:
                     xbmcaddon.Addon('inputstream.adaptive')
                 except RuntimeError as exc:
                     raise bombuj.BombujError('Pro tento stream nainstalujte InputStream Adaptive') from exc
                 item.setProperty('inputstream', 'inputstream.adaptive')
-                item.setProperty('inputstream.adaptive.manifest_type', 'mpd' if path.endswith('.mpd') else 'hls')
+                version = str(xbmc.getInfoLabel('System.BuildVersion'))
+                match = re.match(r'(\d+)\.(\d+)', version)
+                major = int(match[1]) if match else 21
+                if match and major == 21 and int(match[2]) >= 90:
+                    major = 22
+                if major < 22:
+                    item.setProperty('inputstream.adaptive.manifest_type', 'mpd' if path.endswith('.mpd') else 'hls')
+                if result.get('inputstream'):
+                    for key in ('manifest_params', 'stream_params'):
+                        if result.get(key):
+                            item.setProperty('inputstream.adaptive.' + key, result[key])
+                    encoded_headers = urlencode(result.get('http_headers') or {})
+                    item.setProperty('inputstream.adaptive.manifest_headers', encoded_headers)
+                    item.setProperty('inputstream.adaptive.stream_headers', encoded_headers)
             xbmcplugin.setResolvedUrl(self.handle, True, item)
         except bombuj.BombujError as exc:
             self.notify(str(exc), error=True)
             xbmcplugin.setResolvedUrl(self.handle, False, xbmcgui.ListItem())
+
+    @staticmethod
+    def _subtitle_log(message):
+        xbmc.log('[plugin.video.bombuj] ' + message, xbmc.LOGDEBUG)
 
     def run(self, query):
         params = dict(parse_qsl(query))

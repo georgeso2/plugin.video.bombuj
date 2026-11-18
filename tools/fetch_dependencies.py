@@ -10,8 +10,12 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCIES = (
+    ('script.module.six', '1.16.0+matrix.1',
+     'https://mirrors.kodi.tv/addons/omega/script.module.six/script.module.six-1.16.0+matrix.1.zip', None),
     ('script.module.kodi-six', '0.1.3.1',
      'https://mirrors.kodi.tv/addons/omega/script.module.kodi-six/script.module.kodi-six-0.1.3.1.zip', None),
+    ('script.module.pyqrcode', '1.2.1+matrix.4',
+     'https://mirrors.kodi.tv/addons/omega/script.module.pyqrcode/script.module.pyqrcode-1.2.1+matrix.4.zip', None),
     ('script.module.resolveurl', '5.1.213',
      'https://raw.githubusercontent.com/Gujal00/smrzips/master/zips/script.module.resolveurl/script.module.resolveurl-5.1.213.zip',
      '5243fce30a4e1ea49dcc74c83aef2f0ce9810e45'),

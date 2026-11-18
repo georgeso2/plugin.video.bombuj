@@ -5,6 +5,8 @@ import re
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from .bombuj import BombujError, Document, absolute, site_url
+from .providers import api_player, browser_challenge, unavailable_player, wrapper_sources
+from .subtitles import decode, discover, inherit_headers, ordered, resolver_tracks, url_tracks
 
 
 def is_media(url):
@@ -56,23 +58,60 @@ def _with_headers(url, headers):
 
 
 def _subtitles(text, base):
-    return list(_urls([node.attrs.get('src', '') for node in Document(text).root.nodes('track')
-                       if node.attrs.get('kind', 'subtitles') in ('subtitles', 'captions')], base))
+    return [item['url'] for item in discover(text, base)]
 
 
 class Resolver:
-    def __init__(self, client, hosted_factory=None, choose=None):
+    def __init__(self, client, hosted_factory=None, choose=None, log=None):
         self.client = client
         self.hosted_factory = hosted_factory
         self.choose = choose
+        self.log = log or (lambda message: None)
 
     def resolve(self, url, referer=None):
         if not absolute(url, url):
             raise BombujError('Zdroj nemá platnou adresu')
         visited = set()
-        return self._resolve(url, referer or url, visited, 0)
+        pages = []
+        result = self._resolve(url, referer or url, visited, 0, pages)
+        if result is None:
+            return None
+        try:
+            self.log('Subtitle discovery started on visited player pages')
+            tracks = result.get('subtitle_tracks', [])
+            if not tracks:
+                for text, final in pages:
+                    try:
+                        tracks.extend(discover(text, final))
+                    except Exception:
+                        self.log('Subtitle page discovery failed (invalid player configuration)')
+                # ResolveURL retrieves its own pages. If it returned no subtitles,
+                # preserve caption parameters from its original embed URL before
+                # optionally fetching the player through our shared HTTP session.
+                player = result.pop('_subtitle_page', None)
+                if player:
+                    tracks.extend(url_tracks(player[0], player[1]))
+                if player and not tracks and player[0] not in {page[1] for page in pages}:
+                    try:
+                        content, final, headers = self.client.fetch_resource(
+                            player[0], referer=player[1], timeout=8, max_bytes=2 * 1024 * 1024)
+                        tracks.extend(discover(decode(content, headers), final))
+                    except Exception:
+                        self.log('Subtitle player discovery failed (HTTP, timeout or invalid response)')
+            result['subtitle_tracks'] = ordered(tracks)
+            stream_url, _sep, encoded = result['url'].partition('|')
+            stream_headers = dict(parse_qsl(encoded, keep_blank_values=True))
+            for item in result['subtitle_tracks']:
+                inherit_headers(item, stream_url, stream_headers)
+            result['subtitles'] = [item['url'] for item in result['subtitle_tracks']]
+            self.log('Subtitle tracks discovered on player pages: {}'.format(len(result['subtitle_tracks'])))
+        except Exception:
+            self.log('Subtitle discovery failed (invalid player configuration)')
+            result.setdefault('subtitle_tracks', [])
+        result.pop('_subtitle_page', None)
+        return result
 
-    def _resolve(self, url, referer, visited, depth):
+    def _resolve(self, url, referer, visited, depth, pages):
         if depth > 6 or url in visited:
             raise BombujError('Přehrávač odkazuje na neplatnou nebo příliš dlouhou smyčku')
         visited.add(url)
@@ -91,10 +130,16 @@ class Resolver:
                     stream = result.get('url', '')
                     if not absolute(stream.split('|', 1)[0], stream.split('|', 1)[0]):
                         raise BombujError('Přehrávač nevrátil platnou adresu videa')
-                    subtitles = result.get('subs') or {}
-                    if isinstance(subtitles, dict):
-                        subtitles = list(subtitles.values())
-                    return {'url': stream, 'subtitles': subtitles, 'mimetype': result.get('content-type', '')}
+                    # Subtitle metadata is optional even when a provider returns
+                    # an unexpected shape. Never turn resolved video into failure.
+                    tracks = []
+                    try:
+                        tracks = resolver_tracks(result.get('subs') or {}, url)
+                    except Exception:
+                        self.log('ResolveURL subtitle metadata could not be read')
+                    return {'url': stream, 'subtitles': [item['url'] for item in tracks],
+                            'subtitle_tracks': tracks, '_subtitle_page': (url, referer),
+                            'mimetype': result.get('content-type', '')}
             except BombujError:
                 raise
             except Exception as exc:
@@ -103,6 +148,12 @@ class Resolver:
                 raise BombujError('Externí přehrávač selhal. Zkuste jiný zdroj nebo aktualizujte ResolveURL.') from exc
 
         text, final = self.client.fetch(url, referer=referer)
+        pages.append((text, final))
+        if unavailable_player(text, final):
+            raise BombujError('Tento přehrávač je na webu Bombuj označený jako nefunkční. Vyberte jiný zdroj.')
+        provider_result = api_player(self.client, text, final)
+        if provider_result:
+            return provider_result
         direct = media_sources(text, final)
         if direct:
             index = 0
@@ -112,19 +163,23 @@ class Resolver:
                     return None
             stream = direct[index]
             return {'url': _with_headers(stream, self.client.media_headers(stream, final)),
-                    'subtitles': _subtitles(text, final)}
+                    'subtitles': []}
 
         embeds = embed_sources(text, final)
+        if not embeds:
+            embeds = wrapper_sources(self.client, text, final)
         last_error = None
         for target in embeds:
             try:
-                return self._resolve(target, final, visited, depth + 1)
+                return self._resolve(target, final, visited, depth + 1, pages)
             except BombujError as exc:
                 last_error = exc
         if last_error:
             raise last_error
-        if re.search(r'verify.*human|checking your browser|just a moment|captcha', text, re.I):
+        if browser_challenge(text):
             raise BombujError('Zdroj vyžaduje ověření v prohlížeči. Vyberte jiný přehrávač.')
+        if urlsplit(final).hostname == 'vidlink.pro':
+            raise BombujError('VidLink vyžaduje nepodporované podepisování požadavků ve webovém přehrávači. Vyberte jiný zdroj.')
         if not site_url(final) and self.hosted_factory is None:
             raise BombujError('Pro tento přehrávač nainstalujte modul ResolveURL. Postup je v README doplňku.')
         raise BombujError('Tento zdroj neobsahuje podporované video. Vyberte jiný přehrávač.')

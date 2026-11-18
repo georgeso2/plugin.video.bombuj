@@ -4,12 +4,17 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
+import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools import build_repository as repository
+
 spec = importlib.util.spec_from_file_location('fetch_dependencies', ROOT / 'tools/fetch_dependencies.py')
 dependencies = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dependencies)
@@ -30,12 +35,14 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(required - installed_from_user_log, {'script.module.resolveurl'})
 
     def test_documented_zip_order_satisfies_all_required_dependencies(self):
-        installed = {'xbmc.python', 'script.module.six', 'script.module.pyqrcode'}
+        # A clean Kodi installation must not already contain six or pyQRcode.
+        installed = {'xbmc.python'}
         version = ET.parse(ROOT / 'addon.xml').getroot().get('version')
         package = ROOT / 'dist' / ('plugin.video.bombuj-' + version + '.zip')
         if not package.exists():
             self.skipTest('No plugin ZIP present; source-only checkout does not require a build')
-        filenames = ['script.module.kodi-six-0.1.3.1.zip', 'script.module.resolveurl-5.1.213.zip', package.name]
+        filenames = ['script.module.six-1.16.0+matrix.1.zip', 'script.module.kodi-six-0.1.3.1.zip',
+                     'script.module.pyqrcode-1.2.1+matrix.4.zip', 'script.module.resolveurl-5.1.213.zip', package.name]
         for filename in filenames:
             path = ROOT / 'dist' / filename
             if not path.exists():
@@ -61,7 +68,8 @@ class InstallationTests(unittest.TestCase):
         if not record_path.exists():
             self.skipTest('Run tools/fetch_dependencies.py first')
         records = json.loads(record_path.read_text(encoding='utf-8'))
-        self.assertEqual({record['id'] for record in records}, {'script.module.kodi-six', 'script.module.resolveurl'})
+        self.assertEqual({record['id'] for record in records},
+                         {'script.module.six', 'script.module.kodi-six', 'script.module.pyqrcode', 'script.module.resolveurl'})
         for record in records:
             data = (ROOT / 'dist' / record['file']).read_bytes()
             self.assertEqual(hashlib.sha256(data).hexdigest(), record['sha256'])
@@ -78,6 +86,140 @@ class InstallationTests(unittest.TestCase):
     def test_unverified_resolver_bytes_are_rejected(self):
         with self.assertRaisesRegex(ValueError, 'GitHub blob'):
             dependencies.validate_package(b'not the expected archive', 'script.module.resolveurl', '5.1.213', 'wrong-hash')
+
+
+class RepositoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.dist = self.root / 'dist'
+        self.dist.mkdir()
+        (self.root / 'repository').mkdir()
+        (self.root / 'repository/index.html').write_bytes((ROOT / 'repository/index.html').read_bytes())
+        (self.root / 'icon.png').write_bytes(b'original icon')
+        (self.root / 'LICENSE.txt').write_text('Original license', encoding='utf-8')
+        (self.dist / 'DEPENDENCIES.json').write_text('[]', encoding='utf-8')
+
+    def package(self, addon_id, version, required=(), optional=()):
+        addon = ET.Element('addon', id=addon_id, version=version)
+        requires = ET.SubElement(addon, 'requires')
+        for dependency in required:
+            ET.SubElement(requires, 'import', addon=dependency, version='0.0.0')
+        for dependency in optional:
+            ET.SubElement(requires, 'import', addon=dependency, version='19.0.0', optional='true')
+        metadata = ET.SubElement(addon, 'extension', point='xbmc.addon.metadata')
+        ET.SubElement(ET.SubElement(metadata, 'assets'), 'icon').text = 'icon.png'
+        path = self.dist / (addon_id + '-' + version + '.zip')
+        with zipfile.ZipFile(path, 'w') as archive:
+            archive.writestr(addon_id + '/addon.xml', ET.tostring(addon))
+            archive.writestr(addon_id + '/icon.png', b'unchanged upstream icon')
+            archive.writestr(addon_id + '/LICENSE.txt', b'unchanged upstream license')
+        return path, addon
+
+    def build(self):
+        modules = [item[0] for item in dependencies.DEPENDENCIES]
+        packages = [self.package(addon_id, version, modules[:3] if addon_id == 'script.module.resolveurl'
+                                 else ('xbmc.python',))
+                    for addon_id, version, _, _ in dependencies.DEPENDENCIES]
+        plugin, _ = self.package('plugin.video.bombuj', '1.1.0',
+                                 ('xbmc.python', 'script.module.resolveurl'), ('inputstream.adaptive',))
+        # Unrelated files in dist must never become part of the hosted repository.
+        (self.dist / 'private-company-ca.pem').write_text('private local configuration')
+        (self.dist / 'inputstream.adaptive-windows.zip').write_bytes(b'platform-specific')
+        installer = repository.build_repository(self.root, self.dist, plugin, packages,
+                                                'https://example.org/kodi/')
+        return installer, packages
+
+    def test_installer_and_index_resolve_entire_dependency_tree_without_inputstream(self):
+        installer, _ = self.build()
+        site = self.dist / 'repository'
+        index = ET.parse(site / 'addons.xml').getroot()
+        expected = {'plugin.video.bombuj', 'repository.bombuj',
+                    *(item[0] for item in dependencies.DEPENDENCIES)}
+        self.assertEqual({addon.get('id') for addon in index}, expected)
+        # Simulate installing from a clean Kodi, following dependencies recursively.
+        available = {addon.get('id'): addon for addon in index}
+        installed = {'xbmc.python'}
+
+        def install(addon_id):
+            if addon_id in installed:
+                return
+            for item in available[addon_id].findall('./requires/import'):
+                if item.get('optional') != 'true':
+                    install(item.get('addon'))
+            installed.add(addon_id)
+
+        install('plugin.video.bombuj')
+        self.assertEqual(installed, expected - {'repository.bombuj'} | {'xbmc.python'})
+        directory = manifest(installer).find('./extension[@point="xbmc.addon.repository"]/dir')
+        self.assertEqual(directory.findtext('info'), 'https://example.org/kodi/addons.xml')
+        self.assertEqual(directory.findtext('datadir'), 'https://example.org/kodi/zips/')
+        self.assertEqual(directory.findtext('hashes'), 'sha256')
+        self.assertEqual((site / installer.name).read_bytes(), installer.read_bytes())
+        self.assertFalse(any('private-company' in str(path) or 'inputstream' in path.name
+                             for path in site.rglob('*')))
+
+    def test_index_archive_hashes_and_original_dependency_bytes_match(self):
+        _, packages = self.build()
+        site = self.dist / 'repository'
+        content = (site / 'addons.xml').read_bytes()
+        self.assertEqual((site / 'addons.xml.md5').read_bytes(),
+                         hashlib.md5(content).hexdigest().encode('ascii') + b'\n')
+        for addon in ET.fromstring(content):
+            name = '{}-{}.zip'.format(addon.get('id'), addon.get('version'))
+            archive_path = site / 'zips' / addon.get('id') / name
+            digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+            checksum = archive_path.with_name(name + '.sha256').read_bytes()
+            # Mirror Kodi's parser: it splits on LF/space and does not strip CR.
+            self.assertEqual(checksum.split(b'\n', 1)[0].split(b' ', 1)[0], digest.encode('ascii'))
+            self.assertEqual(ET.tostring(manifest(archive_path)), ET.tostring(addon))
+        for original, addon in packages:
+            directory = site / 'zips' / addon.get('id')
+            self.assertEqual((directory / original.name).read_bytes(), original.read_bytes())
+            self.assertEqual((directory / 'icon.png').read_bytes(), b'unchanged upstream icon')
+
+    def test_tv_source_page_offers_only_the_repository_zip(self):
+        installer, _ = self.build()
+        page = (self.dist / 'repository/index.html').read_text(encoding='utf-8')
+        self.assertEqual(page.count('href="' + installer.name + '"'), 1)
+        self.assertIn('https://example.org/kodi/', page)
+        self.assertNotIn('@REPOSITORY_', page)
+        self.assertNotIn('href="zips/', page)
+        # Kodi HTTPDirectory requires href first and a displayed filename matching
+        # the link. A normal button label would leave the TV file picker empty.
+        links = re.findall(r'<a href="([^"]*)"[^>]*>\s*(.*?)\s*</a>(.+?)(?=<a|</tr|$)',
+                           page, re.IGNORECASE | re.DOTALL)
+        self.assertEqual([(url, label.strip()) for url, label, _ in links],
+                         [(installer.name, installer.name)])
+
+    def test_missing_mandatory_module_fails_but_optional_inputstream_is_allowed(self):
+        _, addon = self.package('plugin.video.bombuj', '1.1.0',
+                                 ('script.module.resolveurl',), ('inputstream.adaptive',))
+        with self.assertRaisesRegex(ValueError, 'script.module.resolveurl'):
+            repository.validate_closure([addon])
+        _, resolver = self.package('script.module.resolveurl', '5.1.213', ('xbmc.python',))
+        repository.validate_closure([addon, resolver])
+
+    def test_untrusted_repository_urls_are_rejected(self):
+        for url in ('http://example.org/', 'https://user:password@example.org/',
+                    'https://example.org/?token=secret', 'https://example.org/#fragment',
+                    'https://example.org/|verifypeer=false'):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                repository.normalize_url(url)
+
+    def test_missing_or_tampered_dependencies_fail_before_packaging(self):
+        (self.dist / 'DEPENDENCIES.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'fetch_dependencies'):
+            repository.load_dependencies(self.dist)
+        records = []
+        for addon_id, version, source, _ in dependencies.DEPENDENCIES:
+            path, _ = self.package(addon_id, version)
+            records.append({'id': addon_id, 'version': version, 'file': path.name,
+                            'url': source, 'sha256': 'incorrect'})
+        (self.dist / 'DEPENDENCIES.json').write_text(json.dumps(records), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            repository.load_dependencies(self.dist)
 
 
 if __name__ == '__main__':

@@ -35,6 +35,14 @@ class SafeRedirectHandler(HTTPRedirectHandler):
         redirected = super().redirect_request(request, fp, code, message, headers, new_url)
         if redirected is not None:
             redirected._bombuj_credentials = getattr(request, '_bombuj_credentials', False)
+            redirected._bombuj_resource = getattr(request, '_bombuj_resource', False)
+            if redirected._bombuj_resource and (urlsplit(request.full_url).netloc != urlsplit(new_url).netloc or
+                                               urlsplit(request.full_url).scheme != urlsplit(new_url).scheme):
+                # Explicit player credentials belong to their resource origin.
+                # HTTPCookieProcessor will add cookies applicable to the new host.
+                for key in list(redirected.headers):
+                    if key.lower() not in ('user-agent', 'referer', 'origin', 'accept', 'accept-language'):
+                        redirected.remove_header(key)
         return redirected
 
 
@@ -347,6 +355,30 @@ class Client:
                 self.cookies.save(ignore_discard=True)
             except OSError:
                 pass
+
+    def fetch_resource(self, url, referer=None, headers=None, timeout=8, max_bytes=5 * 1024 * 1024):
+        """Bounded binary GET for subtitle resources, using the existing cookie session."""
+        if not absolute(url, url):
+            raise BombujError('Neplatná adresa titulků')
+        parts = urlsplit(url)
+        encoded = urlunsplit((parts.scheme, parts.netloc, quote(parts.path, safe='/%:@'),
+                             quote(parts.query, safe='=&%+/:?@'), ''))
+        request_headers = {'User-Agent': USER_AGENT, 'Accept': '*/*'}
+        if referer:
+            request_headers['Referer'] = referer
+        request_headers.update(headers or {})
+        request = Request(encoded, headers=request_headers)
+        request._bombuj_resource = True
+        with self.opener.open(request, timeout=min(self.timeout, timeout)) as response:
+            length = response.headers.get('Content-Length', '')
+            if length.isdigit() and int(length) > max_bytes:
+                raise ValueError('subtitle size limit')
+            content = response.read(max_bytes + 1)
+            if len(content) > max_bytes:
+                raise ValueError('subtitle size limit')
+            result = (content, response.geturl(), response.headers)
+        self.save_cookies()
+        return result
 
     def clear_site_cookies(self):
         for cookie in list(self.cookies):

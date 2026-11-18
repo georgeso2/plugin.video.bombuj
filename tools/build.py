@@ -1,31 +1,16 @@
-"""Build the installable add-on and its small ResolveURL dependency repository."""
+"""Build Bombuj and a complete Kodi repository with its Python dependencies."""
 from pathlib import Path
+import argparse
 import ast
 import struct
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY_ID = 'repository.bombuj.dependencies'
-REPOSITORY_XML = '''<?xml version="1.0" encoding="UTF-8"?>
-<addon id="repository.bombuj.dependencies" name="Bombuj – závislosti (ResolveURL)" version="1.0.0" provider-name="jiri.jachim">
-  <extension point="xbmc.addon.repository" name="ResolveURL dependency repository">
-    <dir>
-      <info compressed="false">https://raw.githubusercontent.com/Gujal00/smrzips/master/addons.xml</info>
-      <checksum>https://raw.githubusercontent.com/Gujal00/smrzips/master/addons.xml.md5</checksum>
-      <datadir zip="true">https://raw.githubusercontent.com/Gujal00/smrzips/master/zips/</datadir>
-    </dir>
-  </extension>
-  <extension point="xbmc.addon.metadata">
-    <summary lang="cs_CZ">Závislosti doplňku Bombuj z oficiální distribuce ResolveURL</summary>
-    <description lang="cs_CZ">Repozitář pro instalaci a aktualizaci modulu ResolveURL a jeho závislostí. Distribuční server spravuje projekt Gujal00/ResolveURL.</description>
-    <platform>all</platform>
-    <license>MIT</license>
-  </extension>
-</addon>
-'''
+sys.path.insert(0, str(ROOT))
+from tools.build_repository import DEFAULT_URL, build_repository, load_dependencies
 
 
 def make_icon():
@@ -56,7 +41,9 @@ def make_icon():
     (ROOT / 'icon.png').write_bytes(content)
 
 
-def build():
+def build(repository_url=DEFAULT_URL):
+    # Fail before replacing existing packages if a required dependency is absent.
+    dependencies = load_dependencies(ROOT / 'dist')
     manifest = ET.parse(ROOT / 'addon.xml').getroot()
     addon_id, version = manifest.get('id'), manifest.get('version')
     assert addon_id == ROOT.name == 'plugin.video.bombuj'
@@ -80,15 +67,14 @@ def build():
         suffix = previous.stem[len('{}-{}-'.format(addon_id, version)):]
         if previous != package and len(suffix) == 12 and all(char in '0123456789abcdef' for char in suffix):
             previous.unlink()
-    repository = dist / (REPOSITORY_ID + '-1.0.0.zip')
-    ET.fromstring(REPOSITORY_XML)
-    with zipfile.ZipFile(repository, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(REPOSITORY_ID + '/addon.xml', REPOSITORY_XML.encode('utf-8'))
-    for path in (package, repository):
-        with zipfile.ZipFile(path) as archive:
-            assert archive.testzip() is None
-        print(path)
+    repository = build_repository(ROOT, dist, package, dependencies, repository_url)
+    print(package)
+    print(repository)
+    print('Publish the contents of:', dist / 'repository')
 
 
 if __name__ == '__main__':
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repository-url', default=DEFAULT_URL,
+                        help='Public HTTPS directory serving the generated repository')
+    build(parser.parse_args().repository_url)

@@ -245,7 +245,8 @@ class KodiFlowTests(unittest.TestCase):
         with patch.object(self.client, 'fetch', return_value=(CATALOGUE, bombuj.FILM_LIST)):
             self.app.run('action=listing&url=' + bombuj.FILM_LIST.replace('&', '%26') + '&kind=movie')
         source_query = urlsplit(self.player.addDirectoryItem.call_args_list[0].args[1]).query
-        with patch.object(self.client, 'fetch', return_value=(DETAIL + SOURCES, MOVIE)):
+        with patch.object(self.client, 'fetch', return_value=(DETAIL + SOURCES, MOVIE)), \
+                patch.object(self.app, '_supports_host', return_value=True):
             self.app.run(source_query)
         play_query = self.last_query()
         with patch.object(self.app, '_hosted_factory', return_value=None), \

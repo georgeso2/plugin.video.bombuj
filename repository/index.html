@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bombuj pro Kodi – instalace</title>
+<style>
+  body { font: 18px/1.6 system-ui, sans-serif; color: #20242b; background: #f6f7f9;
+         max-width: 720px; margin: 3rem auto; padding: 0 1.25rem; }
+  h1 { line-height: 1.2; }
+  a { color: #a13c08; }
+  .download { display: inline-block; background: #a13c08; color: white;
+              padding: .7rem 1rem; border-radius: .4rem; text-decoration: none; }
+  li { margin-bottom: .8rem; }
+  code { overflow-wrap: anywhere; }
+</style>
+<h1>Bombuj pro Kodi</h1>
+<p>Jeden instalační ZIP. Potřebné Python moduly si Kodi stáhne samo.</p>
+<p>Stáhnout instalační soubor:</p>
+<p><a href="@REPOSITORY_ZIP@" class="download">@REPOSITORY_ZIP@</a></p>
+<ol>
+  <li>V Kodi otevřete <strong>Nastavení → Systém → Doplňky</strong> a povolte
+      <strong>Neznámé zdroje</strong>.</li>
+  <li>V nabídce <strong>Doplňky → Instalovat ze souboru ZIP</strong> vyberte stažený
+      soubor <code>@REPOSITORY_ZIP@</code>.</li>
+  <li>Otevřete <strong>Instalovat z repozitáře → Bombuj repozitář → Video doplňky
+      → Bombuj → Instalovat</strong> a potvrďte instalaci závislostí.</li>
+</ol>
+<h2>Instalace přímo na televizi</h2>
+<p>V <strong>Nastavení → Správce souborů → Přidat zdroj</strong> zadejte
+<code>@REPOSITORY_URL@</code> a název <strong>Bombuj</strong>. Při instalaci ze ZIPu
+pak otevřete tento zdroj a vyberte jediný nabízený ZIP repozitáře.</p>
+<p>ResolveURL, six, Kodi Six a pyQRcode se instalují automaticky. Při dalších
+aktualizacích už ZIPy stahovat nemusíte.</p>
+<p>InputStream Adaptive je volitelný. Bombuj lze nainstalovat a používat i bez něj;
+zdroje, které ho vyžadují, se nezobrazí.</p>
+<p>Projekt není oficiálním doplňkem Bombuj ani Kodi.</p>
+</html>
