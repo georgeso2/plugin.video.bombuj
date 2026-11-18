@@ -2,9 +2,6 @@ name: Publish Kodi repository
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: read
@@ -27,8 +24,6 @@ jobs:
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v5
-      - name: Download original dependency packages
-        run: python -B tools/fetch_dependencies.py
       - name: Build the complete repository
         env:
           REPOSITORY_URL: ${{ steps.pages.outputs.base_url }}/
@@ -41,7 +36,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: kodi-repository-installer
-          path: dist/repository.bombuj-*.zip
+          path: |
+            dist/repository.bombuj-*.zip
+            dist/offline/**
+            dist/INSTALACE.txt
 
   deploy:
     needs: build

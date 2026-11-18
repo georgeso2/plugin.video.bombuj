@@ -11,6 +11,8 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.build_repository import DEFAULT_URL, build_repository, load_dependencies
+from tools.build_offline import build_offline_directory
+from tools.fetch_dependencies import fetch
 
 
 def make_icon():
@@ -42,7 +44,8 @@ def make_icon():
 
 
 def build(repository_url=DEFAULT_URL):
-    # Fail before replacing existing packages if a required dependency is absent.
+    # Reuse verified files, downloading missing or corrupted modules before packaging.
+    fetch(ROOT / 'dist')
     dependencies = load_dependencies(ROOT / 'dist')
     manifest = ET.parse(ROOT / 'addon.xml').getroot()
     addon_id, version = manifest.get('id'), manifest.get('version')
@@ -68,9 +71,11 @@ def build(repository_url=DEFAULT_URL):
         if previous != package and len(suffix) == 12 and all(char in '0123456789abcdef' for char in suffix):
             previous.unlink()
     repository = build_repository(ROOT, dist, package, dependencies, repository_url)
+    offline = build_offline_directory(dist, package, dependencies)
     print(package)
     print(repository)
-    print('Publish the contents of:', dist / 'repository')
+    print('Offline installation folder:', offline)
+    print('Prepared for future hosting (not published):', dist / 'repository')
 
 
 if __name__ == '__main__':
