@@ -28,13 +28,18 @@ def validate_package(data, addon_id, version, git_sha=None):
         if digest != git_sha:
             raise ValueError('Upstream package differs from the verified GitHub blob: ' + addon_id)
     with zipfile.ZipFile(io.BytesIO(data)) as package:
+        names = package.namelist()
+        if len(set(names)) != len(names) or sum(i.file_size for i in package.infolist()) > 128 * 1024 * 1024:
+            raise ValueError('Duplicate ZIP entry or oversized package: ' + addon_id)
         if package.testzip() is not None:
             raise ValueError('Corrupted dependency ZIP: ' + addon_id)
-        for name in package.namelist():
-            if not name.startswith(addon_id + '/') or '..' in name.split('/') or '\\' in name:
+        for info in package.infolist():
+            name = info.filename
+            if (not name.startswith(addon_id + '/') or '..' in name.split('/') or '\\' in name
+                    or ':' in name or (info.external_attr >> 16) & 0o170000 == 0o120000):
                 raise ValueError('Unexpected path in dependency ZIP: ' + name)
         manifest = ET.fromstring(package.read(addon_id + '/addon.xml'))
-        if manifest.get('id') != addon_id or manifest.get('version') != version:
+        if manifest.tag != 'addon' or manifest.get('id') != addon_id or manifest.get('version') != version:
             raise ValueError('Wrong dependency identity or version')
     return manifest
 
@@ -88,7 +93,7 @@ def fetch(dist=None):
                         'sha256': hashlib.sha256(data).hexdigest(), 'requires': requires})
         print(filename, len(data), 'bytes;', status + '; verified manifest and ZIP integrity')
     temporary = record_path.with_suffix('.json.tmp')
-    temporary.write_text(json.dumps(records, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    temporary.write_bytes((json.dumps(records, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
     temporary.replace(record_path)
     return records
 

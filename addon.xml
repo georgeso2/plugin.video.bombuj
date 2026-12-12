@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<addon id="plugin.video.bombuj" name="Bombuj" version="1.9.0" provider-name="jiri.jachim">
+<addon id="plugin.video.bombuj" name="Bombuj" version="1.3.0" provider-name="jiri.jachim">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
     <import addon="script.module.resolveurl" version="5.1.213"/>
@@ -12,11 +12,11 @@
   <extension point="xbmc.addon.metadata">
     <summary lang="cs_CZ">Filmy a seriály z Bombuj</summary>
     <summary lang="en_GB">Movies and TV series from Bombuj</summary>
-    <description lang="cs_CZ">Testovací verze s místní knihovnou, historií a diagnostikou. Katalog filmů a seriálů, hledání, žánry, série, epizody a místní oblíbené položky. Po přihlášení k Bombuj také webové oblíbené, zhlédnout později a zhlédnuté epizody. Osobní seznamy jsou v sekcích filmy a seriály. Externí přehrávače využívají modul ResolveURL.</description>
-    <description lang="en_GB">Local test candidate with library, resume and diagnostics. Movies, series, search, genres, seasons, episodes and local favourites. Sign in to Bombuj to access web favourites, watch later and watched episodes inside the movie and series sections. External players use ResolveURL.</description>
+    <description lang="cs_CZ">Místní knihovna, historie přehrávání a diagnostika. Katalog filmů a seriálů, hledání, žánry, série, epizody a místní oblíbené položky. Po přihlášení k Bombuj také webové oblíbené, zhlédnout později a zhlédnuté epizody. Osobní seznamy jsou v sekcích filmy a seriály. Externí přehrávače využívají modul ResolveURL.</description>
+    <description lang="en_GB">Local library, playback history, resume and diagnostics. Movies, series, search, genres, seasons, episodes and local favourites. Sign in to Bombuj to access web favourites, watch later and watched episodes inside the movie and series sections. External players use ResolveURL.</description>
     <platform>all</platform>
     <license>MIT</license>
-    <news>v1.9.0 (12.12.2026) – místní testovací verze. Knihovna, pokračování, další díl, předvolby přehrávání, titulky, vyhledávání a diagnostika.</news>
+    <news>v1.3.0 (12.12.2026) – knihovna, pokračování, další díl, předvolby přehrávání, titulky, vyhledávání a diagnostika. Výběr starších verzí z repozitáře.</news>
     <assets><icon>icon.png</icon></assets>
   </extension>
 </addon>

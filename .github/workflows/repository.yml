@@ -26,8 +26,9 @@ jobs:
         uses: actions/configure-pages@v6
       - name: Build the complete repository
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY_URL: ${{ steps.pages.outputs.base_url }}/
-        run: python -B tools/build.py --repository-url "$REPOSITORY_URL"
+        run: python -B tools/build.py --repository-url "$REPOSITORY_URL" --check-published
       - name: Verify packages and dependency closure
         run: python -B -m unittest discover -s tests -v
       - uses: actions/upload-pages-artifact@v5

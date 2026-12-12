@@ -1,4 +1,5 @@
-v1.9.0 (12.12.2026) – místní kandidát k ručnímu testování
+v1.3.0 (12.12.2026)
+- výběr původních verzí 1.2.0 a 1.1.0 z repozitáře a ruční návrat bez odinstalace
 - české menu, knihovna, vlastní seznamy a volitelná historie hledání
 - převod místních oblíbených do SQLite se zálohou, výběrový import a export
 - služba pro podporované verze Kodi, pokračování a další díl po zapnutí

@@ -1,13 +1,15 @@
-# Bombuj pro Kodi 1.9.0
+# Bombuj pro Kodi 1.3.0
 
-**Místní testovací verze pro ruční ověření.** Není publikovaná. Použijte samostatný ZIP nebo očíslovanou sadu. ZIP repozitáře vyžaduje samostatný hosting.
+**Verze 1.3.0** přináší místní knihovnu, historii přehrávání a pokračování od poslední pozice. Nový index pro výběr verzí 1.3.0, 1.2.0 a 1.1.0 bude na [GitHub Pages](https://georgeso2.github.io/plugin.video.bombuj/) dostupný po ruční publikaci. Návrat přes dialog Kodi ještě vyžaduje ověření na zařízení.
 
-## Přechod z 1.2.0 a návrat
+## Aktualizace z 1.2.0 na 1.3.0 a návrat
 
 1. Ukončete Kodi a zkopírujte celý profil doplňku z `special://profile/addon_data/plugin.video.bombuj/` na soukromé místo. Uchovejte také původní instalační ZIP. Kopie může obsahovat přihlašovací údaje.
-2. Pokud už máte vyhovující závislosti, nainstalujte přes **Instalovat ze souboru ZIP** soubor `plugin.video.bombuj-1.9.0.zip` přes stávající instalaci se stejným ID. Při čisté instalaci použijte níže uvedenou sadu 01 až 05.
+2. Z 1.2.0 zvolte aktualizaci na 1.3.0 nebo otevřete **Moje doplňky → Video doplňky → Bombuj → Verze** a vyberte 1.3.0 z Bombuj repozitáře. Před publikací nebo při nedostupnosti nabídky použijte **Instalovat ze souboru ZIP → plugin.video.bombuj-1.3.0.zip** přes stávající instalaci. Doplněk neodinstalovávejte. Při čisté instalaci bez repozitáře použijte sadu 01 až 05.
 3. Po restartu zkontrolujte **Moje knihovna → Místní oblíbené**. Při prvním spuštění se podporované položky z `favourites.json` převedou jednou do `library.sqlite` (schéma 1). Před převodem vzniká kopie s příponou .bak. Původní JSON se zachová. Při chybě ponechte originál a ověřte právo zápisu a přítomnost SQLite v diagnostice.
-4. Starší verze neuvidí nová data SQLite. Pro návrat vypněte Kodi, zazálohujte také novou verzi profilu, obnovte původní profil a instalaci 1.2.0. Nekopírujte otevřenou databázi za běhu.
+4. Pro návrat z 1.3.0 nejdřív zálohujte aktuální profil a vypněte automatické aktualizace doplňku. V **Verzích** vyberte 1.2.0 z repozitáře a Kodi restartujte. Ponechte profil i databázi na místě. Starší verze vidí původní JSON, změny oblíbených se mezi ním a SQLite obousměrně nepřenášejí. Po návratu na 1.3.0 zkontrolujte data a automatické aktualizace zapněte až po ověření nabídky.
+
+Podrobný [postup a kontrolní seznam pro návrat](https://github.com/georgeso2/plugin.video.bombuj/blob/main/repository/README.md) zahrnuje omezení účtu, knihovny, historie a služby na pozadí.
 
 ## Co vyzkoušet
 
@@ -46,21 +48,19 @@ Návod je také v `dist/INSTALACE.txt` a `dist/offline/00-INSTALACE.txt`. Soubor
 
 **InputStream Adaptive je volitelný a do univerzální instalační sady nepatří.** Bez něj doplněk skryje zdroje, které ho vyžadují (VidSrc/Vidapi). Windows ZIPy ISA případně uložené vedle v `dist/` nejsou určené pro televizi s webOS. Pro ruční instalaci používejte připravenou složku `offline/`.
 
-## Instalace repozitáře ze ZIPu (pro budoucí hosting)
+## Instalace repozitáře ze ZIPu
 
-Repozitář je připravený jako **`dist/repository.bombuj-1.0.0.zip`**. Veřejný hosting zatím není zapnutý; soubor přeneste do zařízení s Kodi například přes USB nebo síťovou složku.
+Použijte **`dist/repository.bombuj-1.0.0.zip`** nebo instalační ZIP z [GitHub Pages](https://georgeso2.github.io/plugin.video.bombuj/). Pokud už máte `repository.bombuj` ze stejné adresy, stačí po publikaci vyhledat aktualizace repozitáře.
 
 1. V **Nastavení → Systém → Doplňky** povolte **Neznámé zdroje**.
 2. Otevřete **Doplňky → Instalovat ze souboru ZIP** a vyberte `repository.bombuj-1.0.0.zip`.
 3. Kodi potvrdí instalaci **Bombuj repozitáře**.
 
-**Do zprovoznění hostingu tento ZIP nainstaluje pouze repozitář.** Neobsahuje uvnitř Bombuj ani jeho závislosti a nezpřístupní jejich stahování bez funkčního serveru. Pokud Kodi nyní nedokáže načíst nabídku repozitáře, použijte níže uvedenou **Ruční instalaci bez repozitáře**.
-
-### Po zprovoznění hostingu
+ZIP obsahuje pouze repozitář. Pokud Kodi nedokáže načíst nabídku ze serveru, použijte níže uvedenou **Ruční instalaci bez repozitáře**.
 
 Vyberte **Instalovat z repozitáře → Bombuj repozitář → Video doplňky → Bombuj → Instalovat** a potvrďte závislosti. ResolveURL, six, Kodi Six a pyQRcode si Kodi stáhne automaticky. Potom spusťte **Doplňky → Video doplňky → Bombuj**; další aktualizace obstará Kodi z repozitáře.
 
-Plánovaná adresa je `https://georgeso2.github.io/plugin.video.bombuj/`; zatím ji nepřidávejte jako funkční zdroj. Až bude dostupná, lze ji zadat v **Nastavení → Správce souborů → Přidat zdroj** pod názvem **Bombuj** a ZIP vybírat přímo z tohoto zdroje i na televizi.
+Na televizi lze v **Nastavení → Správce souborů → Přidat zdroj** zadat `https://georgeso2.github.io/plugin.video.bombuj/` pod názvem **Bombuj** a vybrat ZIP přímo ze zdroje.
 
 **InputStream Adaptive je volitelný.** Instalace Bombuj ho nevyžaduje. Bez něj se skryjí zdroje, které ho potřebují (nyní VidSrc/Vidapi); ostatní podporované zdroje zůstávají dostupné. Repozitář neobsahuje žádné binární balíčky pro Windows ani webOS.
 
@@ -78,7 +78,7 @@ Pokud příkaz `python` na Windows otevírá Microsoft Store, na tomto vývojov�
 & 'C:\Program Files\PostgreSQL\18\pgAdmin 4\python\python.exe' -B tools/build.py
 ```
 
-Jediný příkaz nejprve ověří uložené závislosti a automaticky stáhne chybějící nebo poškozené balíčky. Pokud jsou všechny ověřené moduly už v `dist/`, není k opakovanému sestavení potřeba připojení. Při neúspěšném stažení sestavení skončí chybou a nehlásí vytvoření kompletní sady. Samostatné `python -B tools/fetch_dependencies.py` lze stále použít pro předběžné stažení modulů.
+Sestavení vyžaduje připojení ke GitHub Releases. Ověří uložené moduly, stáhne chybějící závislosti a vždy načte původní ZIPy starších vydání. Pro stejnou kontrolu jako před publikací použijte `python -B tools/build.py --check-published`. Chybějící, nedostupný nebo poškozený balíček zastaví sestavení. Předběžné stažení samotných modulů umožňuje `python -B tools/fetch_dependencies.py`.
 
 Sestavení vytvoří:
 
@@ -86,14 +86,15 @@ Sestavení vytvoří:
 | --- | --- |
 | `dist/offline/` | Kompletní ruční instalace: pět očíslovaných ZIPů, návod a kontrolní součty. |
 | `dist/INSTALACE.txt` | Stručný návod k instalaci bez hostingu. |
-| `dist/plugin.video.bombuj-1.9.0.zip` a ZIPy modulů | Samostatné instalační balíčky. |
-| `dist/repository.bombuj-1.0.0.zip` a `dist/repository/` | Instalační ZIP repozitáře a kompletní obsah pro budoucí hosting. |
+| `dist/plugin.video.bombuj-1.3.0.zip` a ZIPy modulů | Samostatné instalační balíčky. |
+| `dist/repository.bombuj-1.0.0.zip` a `dist/repository/` | Instalační ZIP repozitáře a kompletní obsah pro Pages. |
+| `dist/repository/zips/plugin.video.bombuj/` | Verze 1.3.0, 1.2.0 a 1.1.0 s kontrolními součty. |
 
 Příkaz nic nepublikuje. Index repozitáře obsahuje Bombuj, repozitář a všechny čtyři Python moduly. Závislosti zůstávají nezměněnými upstream ZIPy včetně licencí; jejich zdroje a SHA-256 jsou v `DEPENDENCIES.json`. ResolveURL se navíc kontroluje proti ověřené identitě upstream souboru. Každý hostovaný ZIP má soubor `.sha256`, který Kodi při instalaci kontroluje.
 
-### Budoucí zveřejnění repozitáře
+### Ruční zveřejnění repozitáře
 
-Tato část je připravená na později; pro instalaci samotného ZIPu repozitáře ji nepotřebujete.
+Každé vydání, které se má zachovat i po zvýšení verze, musí mít na GitHub Releases vlastní původní ZIP. Použijte tag `vX.Y.Z` a název `plugin.video.bombuj-X.Y.Z.zip`. Pouhý tag ani publikace Pages tento ZIP nevytvoří.
 
 1. Správce projektu otevře [Settings → Pages](https://github.com/georgeso2/plugin.video.bombuj/settings/pages) a zvolí **Build and deployment → Source → GitHub Actions**. Účet s pouhým právem zápisu tuto změnu provést nemůže. Pro Pages ze soukromého repozitáře musí tarif vlastníka podporovat tuto funkci.
 2. Workflow musí být uložený také ve výchozí větvi projektu. Potom spusťte **Actions → Publish Kodi repository → Run workflow** nad větví obsahující změny.
@@ -111,7 +112,7 @@ Dokud není hosting dostupný, nainstalujte přes **Doplňky → Instalovat ze s
 2. `script.module.kodi-six-0.1.3.1.zip`
 3. `script.module.pyqrcode-1.2.1+matrix.4.zip`
 4. `script.module.resolveurl-5.1.213.zip`
-5. `plugin.video.bombuj-1.9.0.zip`
+5. `plugin.video.bombuj-1.3.0.zip`
 
 Již nainstalované odpovídající verze modulů můžete přeskočit. Moduly six a Kodi Six jsou různé závislosti a oba jsou potřeba. Samotný ZIP repozitáře pro tento postup není nutný. Při instalaci samostatného ZIPu Bombuj v Kodi 21 musí být ResolveURL již nainstalovaný; vnořené ZIPy Kodi neinstaluje.
 

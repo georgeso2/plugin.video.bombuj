@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools import build_repository as repository
 from tools import build_offline, fetch_dependencies as fetcher
+from tools.fetch_history import PLUGIN, REQUIRED, version_key
 
 spec = importlib.util.spec_from_file_location('fetch_dependencies', ROOT / 'tools/fetch_dependencies.py')
 dependencies = importlib.util.module_from_spec(spec)
@@ -30,6 +31,41 @@ def manifest(path):
 
 
 class InstallationTests(unittest.TestCase):
+    def test_complete_distribution_matches_release_history_and_offline_kit(self):
+        dist = ROOT / 'dist'
+        site = dist / 'repository'
+        if not site.exists():
+            self.skipTest('Complete distribution check runs after tools/build.py')
+        current = ET.parse(ROOT / 'addon.xml').getroot().get('version')
+        index = ET.parse(site / 'addons.xml').getroot()
+        versions = [a.get('version') for a in index if a.get('id') == PLUGIN]
+        self.assertEqual(versions, sorted(set(versions), key=version_key, reverse=True))
+        self.assertEqual(versions[0], current)
+        self.assertTrue(REQUIRED.keys() <= set(versions))
+        packages = []
+        for addon in index:
+            addon_id, version = addon.get('id'), addon.get('version')
+            name = '{}-{}.zip'.format(addon_id, version)
+            path = site / 'zips' / addon_id / name
+            if addon_id == PLUGIN and version in REQUIRED:
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), REQUIRED[version])
+            if addon_id != PLUGIN or version == current:
+                self.assertEqual(path.read_bytes(), (dist / name).read_bytes())
+            packages.append((path, addon))
+        repository.verify_repository(site, packages)
+        offline = dist / 'offline'
+        records = json.loads((offline / 'INSTALLATION.json').read_bytes())
+        self.assertEqual([r['id'] for r in records], [d[0] for d in dependencies.DEPENDENCIES] + [PLUGIN])
+        self.assertEqual(records[-1]['version'], current)
+        self.assertEqual({p.name for p in offline.glob('*.zip')}, {r['file'] for r in records})
+        for record in records:
+            data = (offline / record['file']).read_bytes()
+            self.assertEqual(data, (dist / record['original_file']).read_bytes())
+            self.assertEqual(hashlib.sha256(data).hexdigest(), record['sha256'])
+        for line in (offline / 'SHA256SUMS.txt').read_text(encoding='ascii').splitlines():
+            digest, name = line.split('  ', 1)
+            self.assertEqual(hashlib.sha256((offline / name).read_bytes()).hexdigest(), digest)
+
     def test_standalone_plugin_requires_resolver_to_be_installed_first(self):
         plugin = ET.parse(ROOT / 'addon.xml').getroot()
         required = {item.get('addon') for item in plugin.findall('./requires/import') if item.get('optional') != 'true'}

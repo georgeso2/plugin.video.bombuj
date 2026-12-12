@@ -4,15 +4,17 @@ import argparse
 import ast
 import struct
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.build_repository import DEFAULT_URL, build_repository, load_dependencies
+from tools.build_repository import DEFAULT_URL, build_repository, load_dependencies, normalize_url, write_member
 from tools.build_offline import build_offline_directory
 from tools.fetch_dependencies import fetch
+from tools.fetch_history import PLUGIN, check_published, fetch_history
 
 
 def make_icon():
@@ -43,13 +45,14 @@ def make_icon():
     (ROOT / 'icon.png').write_bytes(content)
 
 
-def build(repository_url=DEFAULT_URL):
+def build(repository_url=DEFAULT_URL, verify_published=False):
     # Reuse verified files, downloading missing or corrupted modules before packaging.
     fetch(ROOT / 'dist')
     dependencies = load_dependencies(ROOT / 'dist')
     manifest = ET.parse(ROOT / 'addon.xml').getroot()
     addon_id, version = manifest.get('id'), manifest.get('version')
-    assert addon_id == ROOT.name == 'plugin.video.bombuj'
+    if addon_id != PLUGIN or ROOT.name != PLUGIN:
+        raise ValueError('Unexpected plugin ID')
     ET.parse(ROOT / 'resources/settings.xml')
     for path in [ROOT / 'main.py', ROOT / 'service.py', *ROOT.glob('resources/**/*.py')]:
         ast.parse(path.read_text(encoding='utf-8'), filename=str(path), feature_version=(3, 8))
@@ -64,25 +67,34 @@ def build(repository_url=DEFAULT_URL):
     temporary = dist / '{}-{}.zip.tmp'.format(addon_id, version)
     with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(paths):
-            archive.write(path, addon_id + '/' + path.relative_to(ROOT).as_posix())
+            data = path.read_bytes() if path.suffix == '.png' else path.read_text(encoding='utf-8').encode('utf-8')
+            write_member(archive, addon_id + '/' + path.relative_to(ROOT).as_posix(), data)
     package = dist / '{}-{}.zip'.format(addon_id, version)
     with zipfile.ZipFile(temporary) as archive:
-        assert archive.testzip() is None
+        if archive.testzip() is not None:
+            raise ValueError('Corrupt plugin ZIP')
     temporary.replace(package)
     for previous in dist.glob('{}-{}-*.zip'.format(addon_id, version)):
         suffix = previous.stem[len('{}-{}-'.format(addon_id, version)):]
         if previous != package and len(suffix) == 12 and all(char in '0123456789abcdef' for char in suffix):
             previous.unlink()
-    repository = build_repository(ROOT, dist, package, dependencies, repository_url)
+    with tempfile.TemporaryDirectory(prefix='.bombuj-history-', dir=str(dist)) as temporary:
+        history = fetch_history(Path(temporary), version)
+        if verify_published:
+            check_published(normalize_url(repository_url), version, history)
+        repository = build_repository(ROOT, dist, package, dependencies, repository_url, history)
     offline = build_offline_directory(dist, package, dependencies)
     print(package)
     print(repository)
     print('Offline installation folder:', offline)
-    print('Prepared for future hosting (not published):', dist / 'repository')
+    print('Verified repository (not published):', dist / 'repository')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository-url', default=DEFAULT_URL,
                         help='Public HTTPS directory serving the generated repository')
-    build(parser.parse_args().repository_url)
+    parser.add_argument('--check-published', action='store_true',
+                        help='Require all older Bombuj versions already listed on Pages')
+    args = parser.parse_args()
+    build(args.repository_url, args.check_published)
