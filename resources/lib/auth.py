@@ -132,7 +132,7 @@ def login_form(text, page_url):
             raise LoginError('Přihlašovací formulář webu se změnil')
         action = absolute(page_url, form.attrs.get('action') or page_url)
         parts = urlsplit(action)
-        if parts.scheme != 'https' or parts.hostname not in SITE_HOSTS:
+        if parts.scheme != 'https' or parts.netloc not in SITE_HOSTS:
             raise LoginError('Web vrátil neočekávanou adresu přihlášení')
         if form.attrs.get('method', 'get').lower() != 'post':
             raise LoginError('Web vrátil nepodporovaný přihlašovací formulář')
@@ -157,7 +157,7 @@ def authenticated_page(text, final_url, expected_url):
         path = path.rstrip('/')
         return path[:-10] if path.endswith('/index.php') else path
 
-    return (actual.scheme == 'https' and actual.hostname == expected.hostname and
+    return (actual.scheme == 'https' and actual.netloc == expected.netloc and
             canonical(actual.path) == canonical(expected.path) and
             login_form(text, final_url) is None)
 
@@ -199,6 +199,7 @@ class Session:
         self._checked_page = None
         self._series_authenticated = False
         self._series_checked_page = None
+        self.client.owner = None
         self.client.clear_site_cookies()
         self._save_identity(None)
 
@@ -219,7 +220,8 @@ class Session:
             raise LoginError('Vyplňte e-mail a heslo v nastavení účtu Bombuj')
         if self._username != username:
             self.logout()
-        elif not force and self._check(site):
+        self.client.bind(username)
+        if self._username == username and not force and self._check(site):
             return True
         login_url = SERIES + '/prihlasit.php' if site == 'series' else LOGIN_URL
         text, final = self.client.fetch(login_url)
@@ -245,7 +247,7 @@ class Session:
         expected_url = COLLECTIONS[collection][1]
         url = url or expected_url
         parts, expected = urlsplit(url), urlsplit(expected_url)
-        if not site_url(url) or parts.scheme != 'https' or parts.hostname != expected.hostname or parts.path.rstrip('/') not in (
+        if not site_url(url) or parts.scheme != 'https' or parts.netloc != expected.netloc or parts.path.rstrip('/') not in (
                 expected.path.rstrip('/'), expected.path.rstrip('/') + '/index.php'):
             raise LoginError('Neplatná adresa osobního seznamu')
         series = collection_site(collection) == 'series'

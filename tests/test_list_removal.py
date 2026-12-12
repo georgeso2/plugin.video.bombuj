@@ -88,7 +88,7 @@ class RemovalMenuTests(unittest.TestCase):
     def test_only_the_opened_list_gets_a_remove_action_and_numeric_id_is_not_in_plugin_url(self):
         entry = {'title': 'Movie', 'url': MOVIE, 'kind': 'movie', '_delete_url': DELETE, 'account_collection': 'watchlater'}
         self.app.entry(entry)
-        contexts = self.item.addContextMenuItems.call_args.args[0]
+        contexts = [row for row in self.item.addContextMenuItems.call_args.args[0] if 'action=manage' not in row[1]]
         self.assertEqual([title for title, _command in contexts], ['Přidat do oblíbených', 'Odebrat ze seznamu'])
         query = parse_qs(urlsplit(contexts[-1][1][len('RunPlugin('):-1]).query)
         self.assertEqual(query['action'], ['account_remove'])

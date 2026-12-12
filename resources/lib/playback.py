@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Follow normal player wrappers and delegate external hosts to ResolveURL."""
 import html
+import time
 import re
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -64,6 +65,8 @@ def _subtitles(text, base):
 class Resolver:
     def __init__(self, client, hosted_factory=None, choose=None, log=None):
         self.client = client
+        self.subs = True
+        self.budget = 30
         self.hosted_factory = hosted_factory
         self.choose = choose
         self.log = log or (lambda message: None)
@@ -76,6 +79,10 @@ class Resolver:
         result = self._resolve(url, referer or url, visited, 0, pages)
         if result is None:
             return None
+        if not self.subs:
+            result.pop('_subtitle_page', None)
+            return result
+        before = time.monotonic()
         try:
             self.log('Subtitle discovery started on visited player pages')
             tracks = result.get('subtitle_tracks', [])
@@ -94,7 +101,7 @@ class Resolver:
                 if player and not tracks and player[0] not in {page[1] for page in pages}:
                     try:
                         content, final, headers = self.client.fetch_resource(
-                            player[0], referer=player[1], timeout=8, max_bytes=2 * 1024 * 1024)
+                            player[0], referer=player[1], timeout=min(8,self.budget), max_bytes=2 * 1024 * 1024)
                         tracks.extend(discover(decode(content, headers), final))
                     except Exception:
                         self.log('Subtitle player discovery failed (HTTP, timeout or invalid response)')
@@ -109,6 +116,8 @@ class Resolver:
             self.log('Subtitle discovery failed (invalid player configuration)')
             result.setdefault('subtitle_tracks', [])
         result.pop('_subtitle_page', None)
+        result['_deadline'] = before+self.budget
+        self.log('Subtitle discovery_ms={}'.format(int((time.monotonic()-before)*1000)))
         return result
 
     def _resolve(self, url, referer, visited, depth, pages):
@@ -121,7 +130,7 @@ class Resolver:
 
         if not site_url(url) and self.hosted_factory:
             try:
-                hosted = self.hosted_factory(url + '$$' + referer, subs=True)
+                hosted = self.hosted_factory(url + '$$' + referer, subs=self.subs)
                 if hosted:
                     resolved = hosted.resolve()
                     if not resolved:
@@ -134,7 +143,7 @@ class Resolver:
                     # an unexpected shape. Never turn resolved video into failure.
                     tracks = []
                     try:
-                        tracks = resolver_tracks(result.get('subs') or {}, url)
+                        tracks = resolver_tracks(result.get('subs') or {}, url) if self.subs else []
                     except Exception:
                         self.log('ResolveURL subtitle metadata could not be read')
                     return {'url': stream, 'subtitles': [item['url'] for item in tracks],
@@ -151,7 +160,7 @@ class Resolver:
         pages.append((text, final))
         if unavailable_player(text, final):
             raise BombujError('Tento přehrávač je na webu Bombuj označený jako nefunkční. Vyberte jiný zdroj.')
-        provider_result = api_player(self.client, text, final)
+        provider_result = api_player(self.client, text, final) if self.subs else api_player(self.client,text,final,subtitles=False)
         if provider_result:
             return provider_result
         direct = media_sources(text, final)

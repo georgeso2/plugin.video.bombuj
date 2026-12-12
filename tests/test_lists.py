@@ -65,7 +65,7 @@ class AccountContextMenuTests(unittest.TestCase):
 
     def test_movie_offers_only_two_short_web_actions_for_enabled_account(self):
         self.app.entry({'title': 'Test', 'url': MOVIE, 'kind': 'movie'})
-        contexts = self.item.addContextMenuItems.call_args.args[0]
+        contexts = [row for row in self.item.addContextMenuItems.call_args.args[0] if 'action=manage' not in row[1]]
         self.assertEqual([title for title, _command in contexts], ['Přidat do oblíbených', 'Zhlédnout později'])
         queries = [parse_qs(urlsplit(command[len('RunPlugin('):-1]).query) for _title, command in contexts]
         self.assertEqual([query['collection'][0] for query in queries], ['favourites', 'watchlater'])
@@ -77,7 +77,7 @@ class AccountContextMenuTests(unittest.TestCase):
             with self.subTest(kind=kind, enabled=enabled):
                 self.settings['account_enabled'] = enabled
                 self.app.entry({'title': 'Test', 'url': MOVIE, 'kind': kind})
-                contexts = self.item.addContextMenuItems.call_args.args[0]
+                contexts = [row for row in self.item.addContextMenuItems.call_args.args[0] if 'action=manage' not in row[1]]
                 self.assertEqual(len(contexts), 0 if enabled == 'true' else 1)
                 if contexts:
                     self.assertIn('action=add_favourite', contexts[0][1])

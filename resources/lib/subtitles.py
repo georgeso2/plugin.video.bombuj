@@ -350,6 +350,25 @@ def validated(text, hint=''):
     raise ValueError('unsupported subtitle format')
 
 
+def preferred(tracks, codes):
+    if not codes:
+        return tracks
+    return [t for code in dict.fromkeys(codes) for t in tracks if t['language'].split('-')[0] == code]
+
+
+def select_track(player, addon, audio):
+    if audio == 'cs' and addon.getSetting('sub_czech') == 'true':
+        player.showSubtitles(False)
+    elif audio in ('sk','en') and addon.getSetting('sub_foreign') == 'true':
+        languages = [language(x).split('-')[0] for x in player.getAvailableSubtitleStreams()]
+        for key in ('sub1','sub2'):
+            code = addon.getSetting(key)
+            if code and code in languages:
+                player.setSubtitleStream(languages.index(code))
+                player.showSubtitles(True)
+                break
+
+
 class SubtitleCache:
     """At most 12 tracks, 20 requests and 30 seconds of best-effort preparation."""
     def __init__(self, client, profile, log=None):
@@ -358,6 +377,10 @@ class SubtitleCache:
         self.log = log or (lambda message: None)
         self.responses = {}
         self.deadline = 0
+        self.skip = lambda: False
+        self.codes = []
+        self.autoclean = True
+        self.network = 0
         self.requests = 0
 
     def _get(self, url, referer, headers):
@@ -365,33 +388,38 @@ class SubtitleCache:
         if key in self.responses:
             return self.responses[key]
         remaining = self.deadline - time.monotonic()
-        if self.requests >= 20 or remaining <= 0:
+        if self.requests >= 20 or remaining <= 0 or self.skip():
             raise ValueError('subtitle request budget exhausted')
         self.requests += 1
+        before = time.monotonic()
         result = self.client.fetch_resource(url, referer=referer, headers=headers,
                                             timeout=min(8, remaining), max_bytes=MAX_BYTES)
+        self.network += time.monotonic()-before
         # Keep memory bounded on TV devices while reusing recently read resources.
         if len(self.responses) >= 2:
             self.responses.pop(next(iter(self.responses)))
         self.responses[key] = result
         return result
 
-    def _cleanup(self):
+    def _cleanup(self, all_files=False):
         now = time.time()
         for entry in os.scandir(self.directory):
             if re.fullmatch(r'[0-9a-f]{64}(?:\.[a-z0-9-]+)?\.(?:srt|ass|ssa|sub)', entry.name) or entry.name.startswith('subtitle-'):
-                if entry.is_file(follow_symlinks=False) and now - entry.stat().st_mtime > MAX_AGE:
+                if entry.is_file(follow_symlinks=False) and (all_files or now - entry.stat().st_mtime > MAX_AGE):
                     os.unlink(entry.path)
 
     def prepare(self, result):
         paths = []
-        self.deadline = time.monotonic() + 30
+        before = time.monotonic()
+        self.network = 0
+        self.deadline = result.get('_deadline', before + 30)
         self.requests = 0
         self.responses.clear()
         self.log('Subtitle discovery started')
         try:
             os.makedirs(self.directory, exist_ok=True)
-            self._cleanup()
+            if self.autoclean:
+                self._cleanup()
             tracks = result.get('subtitle_tracks')
             if tracks is None:
                 tracks = resolver_tracks(result.get('subtitles'), result['url'].split('|', 1)[0])
@@ -411,9 +439,11 @@ class SubtitleCache:
                     tracks.extend(manifest_tracks)
                 except Exception:
                     self.log('Subtitle manifest discovery failed (HTTP, timeout or invalid response)')
-            tracks = ordered(tracks)
+            tracks = preferred(ordered(tracks),self.codes)
             self.log('Subtitle tracks discovered: {}'.format(len(tracks)))
             for item in tracks[:MAX_TRACKS]:
+                if self.skip() or time.monotonic() >= self.deadline:
+                    break
                 try:
                     path = self._download(item)
                     if path not in paths:
@@ -433,6 +463,7 @@ class SubtitleCache:
                     self.log('Subtitle download failed: ' + reason)
         except Exception:
             self.log('Subtitle preparation failed (discovery or cache error)')
+        self.log('Subtitle download_ms={} processing_ms={} requests={}'.format(int(self.network*1000), int((time.monotonic()-before-self.network)*1000), self.requests))
         return paths
 
     def _download(self, item):

@@ -1,3 +1,12 @@
+v1.9.0 (12.12.2026) – místní kandidát k ručnímu testování
+- české menu, knihovna, vlastní seznamy a volitelná historie hledání
+- převod místních oblíbených do SQLite se zálohou, výběrový import a export
+- služba pro podporované verze Kodi, pokračování a další díl po zapnutí
+- volitelné odesílání nově dokončených epizod po souhlasu pro daný účet
+- předvolby přehrávačů a titulků, mezipaměť, filtry stránky a diagnostika
+- opravy metadat epizod, stránkování, hledání a veřejného režimu
+- síťová integrace TMDB zůstává uzamčena
+
 v1.2.0 (18.11.2026)
 - vyhledávání a ukládání externích titulků s předností češtiny a slovenštiny
 - podpora přehrávačů VidSrc a Vidapi přes InputStream Adaptive

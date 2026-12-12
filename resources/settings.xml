@@ -15,4 +15,38 @@
   <category label="Přehrávání">
     <setting id="use_isa" type="bool" label="Použít InputStream Adaptive pro hls" default="false"/>
   </category>
+  <category label="Historie">
+    <setting id="history" type="bool" label="Ukládat historii a pozici" default="false" />
+    <setting id="threshold" type="number" label="Zhlédnuto od (%)" default="90" />
+    <setting id="hide_watched" type="bool" label="Skrýt zhlédnuté epizody" default="false" />
+  </category>
+  <category label="Volba zdroje">
+    <setting id="audio1" type="select" label="První jazyk" default="cs" values="cs|sk|en"/>
+    <setting id="audio2" type="select" label="Druhý jazyk" default="sk" values="cs|sk|en"/>
+    <setting id="quality" type="number" label="Preferovaná výška (0 bez preference)" default="0" />
+    <setting id="maximum" type="number" label="Nejvyšší známá výška (0 bez omezení)" default="0" />
+    <setting id="provider" type="text" label="Preferovaná doména" default="" />
+    <setting id="last_host" type="bool" label="Upřednostnit poslední úspěšný zdroj" default="false" />
+    <setting id="automatic" type="bool" label="Vybrat zdroj automaticky" default="false" />
+    <setting id="fallback" type="bool" label="Při výpadku zkusit další dostupný zdroj" default="false" />
+  </category>
+  <category label="Titulky">
+    <setting id="sub_mode" type="select" label="Externí titulky" default="Vše" values="Vše|Preferované|Vypnuto"/>
+    <setting id="sub1" type="select" label="První jazyk" default="cs" values="cs|sk|en"/>
+    <setting id="sub2" type="select" label="Druhý jazyk" default="sk" values="cs|sk|en"/>
+    <setting id="sub_timeout" type="number" label="Čas na přípravu (1–30 s)" default="30" />
+    <setting id="sub_foreign" type="bool" label="Zapnout pro známý cizí zvuk" default="false" />
+    <setting id="sub_czech" type="bool" label="Vypnout pro známý český zvuk" default="false" />
+  </category>
+  <category label="Další epizoda">
+    <setting id="next_mode" type="select" label="Po dokončení dílu" default="Vypnuto" values="Vypnuto|Zeptat se|Odpočet"/>
+    <setting id="seconds" type="number" label="Délka odpočtu v sekundách" default="15" />
+  </category>
+  <category label="Hledání">
+    <setting id="remember_search" type="bool" label="Ukládat posledních 30 hledání" default="false" />
+  </category>
+  <category label="TMDB – volitelné údaje">
+    <setting id="tmdb" type="bool" label="Používat TMDB po ověření podmínek" default="false" />
+    <setting id="tmdb_token" type="text" label="Vlastní přístupový token TMDB" default="" option="hidden"/>
+  </category>
 </settings>

@@ -1,4 +1,31 @@
-# Bombuj pro Kodi
+# Bombuj pro Kodi 1.9.0
+
+**Místní testovací verze pro ruční ověření.** Není publikovaná. Použijte samostatný ZIP nebo očíslovanou sadu. ZIP repozitáře vyžaduje samostatný hosting.
+
+## Přechod z 1.2.0 a návrat
+
+1. Ukončete Kodi a zkopírujte celý profil doplňku z `special://profile/addon_data/plugin.video.bombuj/` na soukromé místo. Uchovejte také původní instalační ZIP. Kopie může obsahovat přihlašovací údaje.
+2. Pokud už máte vyhovující závislosti, nainstalujte přes **Instalovat ze souboru ZIP** soubor `plugin.video.bombuj-1.9.0.zip` přes stávající instalaci se stejným ID. Při čisté instalaci použijte níže uvedenou sadu 01 až 05.
+3. Po restartu zkontrolujte **Moje knihovna → Místní oblíbené**. Při prvním spuštění se podporované položky z `favourites.json` převedou jednou do `library.sqlite` (schéma 1). Před převodem vzniká kopie s příponou .bak. Původní JSON se zachová. Při chybě ponechte originál a ověřte právo zápisu a přítomnost SQLite v diagnostice.
+4. Starší verze neuvidí nová data SQLite. Pro návrat vypněte Kodi, zazálohujte také novou verzi profilu, obnovte původní profil a instalaci 1.2.0. Nekopírujte otevřenou databázi za běhu.
+
+## Co vyzkoušet
+
+- **Pokračovat ve sledování.** Zapněte ukládání v Nastavení → Nastavení doplňku → Historie. Pozice je společná pro zdroje stejného titulu. Výchozí hranice dokončení je 90 % poslední platné pozice včetně přetočení. Nabídka položky umožní začít od začátku nebo záznam odebrat. Při odlišné délce doplněk neposouvá video.
+- **Další epizoda.** Výchozí stav je vypnuto. Lze zvolit dotaz nebo odpočet (standardně 15 s). Po skutečném dokončení použije nalezený následující díl a předvolby zdrojů. Při mezeře, speciálu nebo chybě nic neodhaduje.
+- **Volba zdroje.** Ruční výběr je výchozí. Jazyk, pojmenovaná kvalita, doména a úspěšnost ovlivní pořadí. Limit platí pouze pro uvedené rozlišení. Volitelná náhrada při síťovém výpadku má celkem nejvýše tři pokusy před předáním videa do Kodi.
+- **Titulky.** Vše, Preferované (jen známé zvolené jazyky) nebo Vypnuto pro externí soubory. Časový rozpočet 1–30 s. Zrušení přípravy přeskočí titulky. Vestavěné stopy a posun spravuje Kodi. Volitelné přepnutí známé stopy po startu se provede jen jednou.
+- **Hledat a Filmy.** Historie posledních 30 dotazů je volitelná. Lze smazat dotaz nebo celou historii. Filtrování roku, hodnocení, jazyka a až tří žánrů se týká načtených stránek. Neznámé údaje nevyhoví aktivnímu filtru. Webové našeptávání, žánry seriálů a další stránky vyhledávacího formuláře nejsou ověřené.
+- **Moje knihovna.** Přidávání a odebrání položek přes kontextové menu Místní knihovna. Vlastní seznamy, místní oblíbené a později fungují i bez účtu. Nové díly oblíbených vycházejí z první stránky novinek a místních seriálů. Pro přenos zvolte skupiny dat v exportu. Historii a dotazy vyberte pouze záměrně. Přenosný JSON je čitelný, ukládejte jej soukromě. Import z místního souboru do 4 MiB slučuje chybějící záznamy, stávající mají přednost. Před sloučením vzniká záloha vybraných skupin v profilu.
+- **Můj účet.** Ověřte oba weby samostatně. Přenos místních oblíbených je pouze po potvrzení. Synchronizace je výchozím nastavením vypnuta a vyžaduje historii a samostatný souhlas. Přidává nově dokončené díly ověřeného účtu, bez automatického mazání a bez přenosu filmové historie. Při nejasném výsledku zkontrolujte web ručně. Odhlášení nezruší místní knihovnu. Zapomenutí odstraní uložené přihlašovací údaje z nastavení.
+- **Diagnostika.** Stav modulů, ověření účtu, velikost mezipaměti a titulků, úklid a omezený export technických údajů. Kontrola dostupnosti katalogů probíhá jen na vyžádání. Veřejná cache uchovává zpracované výpisy včetně výsledků hledání s časovým limitem i při vypnuté osobní historii. Úklid katalogu osobní data nemaže.
+- **TMDB.** Síťový přístup je v této verzi uzamčen až do ověření úplných podmínek a schváleného loga. Žádný klíč nezadávejte. Případná aktivace vyžaduje vlastní oprávnění a token. [Podmínky uvedení zdroje](https://developer.themoviedb.org/docs/faq). This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Omezení a ověření na TV
+
+Na LG webOS přeneste sadu přes USB nebo síť a v Kodi zkontrolujte verzi a stav InputStream Adaptive. Neinstalujte binární moduly Windows. Služba potřebuje místní zapisovatelný profil, SQLite a možnost ověřit konkrétní přehrávanou položku. [getPlayingItem](https://xbmc.github.io/docs.kodi.tv/master/kodi-dev-kit/group__python___player.html) je dostupné od Kodi 20. Na Kodi 19 nebo při chybějícím identifikátoru se automatická historie, posun na uloženou pozici, automatický výběr titulků, další díl a synchronizace neprovedou.
+
+Při ručním testu zkontrolujte čistou instalaci i aktualizaci, ovládání šipkami, film i epizodu, přerušení a pokračování, zrušení odpočtu, české titulky, selhání účtu a zachování knihovny. Podrobný seznam A01–A20 je v pracovním prostoru v `output/MANUAL-TEST-CHECKLIST.md`. Výsledky zaznamenejte bez osobních údajů do `output/MANUAL-TEST-RESULTS.md`.
 
 Samostatný doplněk `plugin.video.bombuj` pro Kodi 19 a novější (Python 3).
 
@@ -59,7 +86,7 @@ Sestavení vytvoří:
 | --- | --- |
 | `dist/offline/` | Kompletní ruční instalace: pět očíslovaných ZIPů, návod a kontrolní součty. |
 | `dist/INSTALACE.txt` | Stručný návod k instalaci bez hostingu. |
-| `dist/plugin.video.bombuj-1.2.0.zip` a ZIPy modulů | Samostatné instalační balíčky. |
+| `dist/plugin.video.bombuj-1.9.0.zip` a ZIPy modulů | Samostatné instalační balíčky. |
 | `dist/repository.bombuj-1.0.0.zip` a `dist/repository/` | Instalační ZIP repozitáře a kompletní obsah pro budoucí hosting. |
 
 Příkaz nic nepublikuje. Index repozitáře obsahuje Bombuj, repozitář a všechny čtyři Python moduly. Závislosti zůstávají nezměněnými upstream ZIPy včetně licencí; jejich zdroje a SHA-256 jsou v `DEPENDENCIES.json`. ResolveURL se navíc kontroluje proti ověřené identitě upstream souboru. Každý hostovaný ZIP má soubor `.sha256`, který Kodi při instalaci kontroluje.
@@ -84,7 +111,7 @@ Dokud není hosting dostupný, nainstalujte přes **Doplňky → Instalovat ze s
 2. `script.module.kodi-six-0.1.3.1.zip`
 3. `script.module.pyqrcode-1.2.1+matrix.4.zip`
 4. `script.module.resolveurl-5.1.213.zip`
-5. `plugin.video.bombuj-1.2.0.zip`
+5. `plugin.video.bombuj-1.9.0.zip`
 
 Již nainstalované odpovídající verze modulů můžete přeskočit. Moduly six a Kodi Six jsou různé závislosti a oba jsou potřeba. Samotný ZIP repozitáře pro tento postup není nutný. Při instalaci samostatného ZIPu Bombuj v Kodi 21 musí být ResolveURL již nainstalovaný; vnořené ZIPy Kodi neinstaluje.
 
@@ -98,7 +125,7 @@ Pro vývoj lze složku `plugin.video.bombuj` zkopírovat přímo do adresáře `
 - **Seriály:** nové epizody, katalog všech seriálů a nejsledovanější seriály. Vyberte seriál, sérii a epizodu.
 - **Hledat:** dotaz se posílá do vyhledávání webu; nabídky filmů a seriálů mají také vlastní hledání.
 - Po výběru filmu nebo epizody se zobrazí dostupné jazykové varianty a přehrávače. Vyberte konkrétní zdroj.
-- Bez zapnutého účtu jsou dostupné **Oblíbené v doplňku**. Kontextové akce **Přidat do oblíbených** a **Odebrat z oblíbených** pracují s tímto místním seznamem v profilu doplňku. Se zapnutým účtem se místní seznam i jeho akce skryjí a nabídka používá webové seznamy popsané níže. Uložené místní položky se nemažou a po vypnutí účtu se znovu zobrazí.
+- Bez zapnutého účtu jsou dostupné **Oblíbené v doplňku**. Kontextové akce **Přidat do oblíbených** a **Odebrat z oblíbených** pracují s tímto místním seznamem v profilu doplňku. Při zapnutém účtu zůstává dostupná Místní knihovna vedle akcí webu.
 
 V nastavení je filtr dabingu/titulků pro filmy a nové epizody, zobrazení jazyků, skrytí VIP zdrojů a volitelné přehrávání HLS přes InputStream Adaptive. Pro běžné MP4 a HLS se používá nativní přehrávač Kodi; DASH vyžaduje InputStream Adaptive.
 
@@ -106,11 +133,11 @@ Nabídky, žánry a popisky přehrávačů se zobrazují česky s velkým první
 
 ## Přihlášení a osobní seznamy
 
-1. V **Nastavení → Účet Bombuj** zapněte **Používat účet Bombuj**.
+1. V **Nastavení → Nastavení doplňku → Účet Bombuj** zapněte **Používat účet Bombuj**.
 2. Vyplňte přihlašovací jméno a heslo. Web používá jako přihlašovací jméno **e-mail účtu**. Heslo je v dialogu skryté a ukládá se standardním nastavením Kodi.
 3. Zvolte **Přihlásit se / ověřit přihlášení**, případně nastavení uložte a znovu otevřete hlavní menu doplňku.
 4. Otevřete **Filmy**. Po úspěšném ověření filmové části jsou na začátku této nabídky **Oblíbené** z `https://www.bombuj.si/login/oblubene/` a **Zhlédnout později** z `https://www.bombuj.si/login/pozriet-neskor/`.
-5. Otevřete **Seriály**. Přihlášení se ověří samostatně na `serialy.bombuj.si` se stejnými údaji. Po úspěchu jsou na začátku této nabídky **Oblíbené** z `https://serialy.bombuj.si/login/oblubene/` a **Zhlédnuté epizody** z `https://serialy.bombuj.si/login/historia/`. Výběr oblíbeného seriálu otevře jeho série; výběr zhlédnuté epizody otevře její přehrávače. Všechny seznamy podporují stránkování. Osobní webové seznamy nejsou v hlavní nabídce a přihlášení se kontroluje až po výběru filmové nebo seriálové sekce. Seriálová historie obsahuje již zhlédnuté epizody; webový seznam pro pozdější zhlédnutí seriálů není dosud zapojen.
+5. Otevřete **Seriály**. Přihlášení se ověří samostatně na `serialy.bombuj.si` se stejnými údaji. Po úspěchu jsou na začátku této nabídky **Oblíbené** z `https://serialy.bombuj.si/login/oblubene/` a **Zhlédnuté epizody** z `https://serialy.bombuj.si/login/historia/`. Výběr oblíbeného seriálu otevře jeho série; výběr zhlédnuté epizody otevře její přehrávače. Všechny seznamy podporují stránkování. Webové seznamy jsou dostupné také v knihovně po ověření příslušného účtu. Seriálová historie obsahuje již zhlédnuté epizody; webový seznam pro pozdější zhlédnutí seriálů není dosud zapojen.
 
 Doplněk odesílá normální přihlašovací formulář webu přes HTTPS, včetně případných skrytých polí. Cookies uchovává v profilu doplňku a při příštím spuštění ověří přístup k chráněnému seznamu. Vypršelou relaci zkusí obnovit uloženým e-mailem a heslem. Při změně účtu se původní přihlášení zahodí. Po změně hesla lze vynutit nové přihlášení tlačítkem pro ověření.
 
@@ -120,7 +147,7 @@ Kontextové menu při zapnutém účtu nabízí podle typu položky:
 
 - film: **Přidat do oblíbených** a **Zhlédnout později**;
 - seriál: **Přidat do oblíbených**;
-- epizoda: **Označit jako zhlédnuté**. Jde o ruční označení; přehrání v Kodi samo historii na webu nemění.
+- epizoda: **Označit jako zhlédnuté**. Ruční označení je dostupné nezávisle na volitelné synchronizaci.
 
 Při otevření webového seznamu se u položek s rozpoznaným odkazem webu na smazání odpovídající přidání nahradí akcí **Odebrat z oblíbených**, **Odebrat ze seznamu** nebo **Odebrat z historie**. Doplněk před smazáním načte aktuální seznam a použije jeho aktuální ID záznamu. ID se neodvozuje z adresy filmu a není zadané napevno. U seriálové historie je smazání dostupné pouze tehdy, když odkaz jednoznačně určuje seriál, sérii i epizodu. Pokud web používá jiný formát odkazu, akce se nenabízí.
 

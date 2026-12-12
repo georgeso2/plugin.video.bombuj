@@ -235,8 +235,8 @@ class KodiFlowTests(unittest.TestCase):
 
     def test_movies_menu_has_valid_listing_routes(self):
         self.app.run('action=movies')
-        self.assertEqual(self.player.addDirectoryItem.call_count, 7)
-        for call in self.player.addDirectoryItem.call_args_list[:5]:
+        self.assertEqual(self.player.addDirectoryItem.call_count, 9)
+        for call in self.player.addDirectoryItem.call_args_list[:4]:
             query = parse_qs(urlsplit(call.args[1]).query)
             self.assertEqual(query['action'], ['listing'])
             self.assertIn('page=1', query['url'][0])

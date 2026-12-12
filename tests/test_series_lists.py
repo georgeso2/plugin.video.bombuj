@@ -211,7 +211,7 @@ class SeriesContextTests(unittest.TestCase):
         for kind, url, name in [('tvshow', SHOW, 'series_favourites'), ('episode', EPISODE, 'series_history')]:
             with self.subTest(kind=kind):
                 self.app.entry({'title': 'Marshals', 'url': url, 'kind': kind})
-                contexts = self.item.addContextMenuItems.call_args.args[0]
+                contexts = [row for row in self.item.addContextMenuItems.call_args.args[0] if 'action=manage' not in row[1]]
                 self.assertEqual(len(contexts), 1)
                 self.assertEqual(contexts[0][0], 'Přidat do oblíbených' if kind == 'tvshow' else 'Označit jako zhlédnuté')
                 query = parse_qs(urlsplit(contexts[0][1][len('RunPlugin('):-1]).query)

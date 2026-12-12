@@ -229,6 +229,8 @@ class AccountMenuTests(unittest.TestCase):
             self.app.run('')
         ensure.assert_not_called()
         self.assertFalse(any(query.get('action') == ['account_list'] for query in self.queries()))
+        self.assertIn({'action': ['library']}, self.queries())
+        self.app.run('action=library')
         self.assertIn({'action': ['favourites']}, self.queries())
 
     def test_disabling_account_clears_a_previously_saved_session(self):

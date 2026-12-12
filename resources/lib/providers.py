@@ -77,7 +77,7 @@ def _check_manifest(client, stream, headers, token):
     return response
 
 
-def api_player(client, text, base):
+def api_player(client, text, base, subtitles=True):
     """Use only the playback grant issued to this page/IP by VidSrc/Vidapi."""
     config = _config(text, 'CONFIG')
     if not config:
@@ -157,6 +157,8 @@ def api_player(client, text, base):
         # ISA query properties apply to all child URLs. Check the advertised HLS
         # tree first so a host token is never appended to a foreign origin.
         result['manifest_response'] = _check_manifest(client, stream, http_headers, token)
+        if not subtitles:
+            return result
         try:
             entries = []
             # Explicit Bombuj captions stay ahead of other equally ranked tracks.

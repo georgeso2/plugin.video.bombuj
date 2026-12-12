@@ -51,13 +51,16 @@ def build(repository_url=DEFAULT_URL):
     addon_id, version = manifest.get('id'), manifest.get('version')
     assert addon_id == ROOT.name == 'plugin.video.bombuj'
     ET.parse(ROOT / 'resources/settings.xml')
-    for path in [ROOT / 'main.py', *ROOT.glob('resources/**/*.py')]:
+    for path in [ROOT / 'main.py', ROOT / 'service.py', *ROOT.glob('resources/**/*.py')]:
         ast.parse(path.read_text(encoding='utf-8'), filename=str(path), feature_version=(3, 8))
     make_icon()
     dist = ROOT / 'dist'
     dist.mkdir(exist_ok=True)
-    paths = [ROOT / name for name in ('addon.xml', 'main.py', 'icon.png', 'README.md', 'LICENSE.txt', 'changelog.txt')]
-    paths.extend(path for path in (ROOT / 'resources').rglob('*') if path.is_file() and '__pycache__' not in path.parts)
+    paths = [ROOT / name for name in ('addon.xml', 'main.py', 'service.py', 'icon.png', 'README.md', 'LICENSE.txt', 'changelog.txt')]
+    paths.extend([ROOT / 'resources/settings.xml', ROOT / 'resources/__init__.py'])
+    paths.extend((ROOT / 'resources/lib').glob('*.py'))
+    if any(path.is_symlink() or ROOT.resolve() not in path.resolve().parents for path in paths):
+        raise ValueError('Unexpected package path')
     temporary = dist / '{}-{}.zip.tmp'.format(addon_id, version)
     with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(paths):
